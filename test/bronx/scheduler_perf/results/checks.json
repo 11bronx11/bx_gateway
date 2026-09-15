@@ -1,0 +1,302 @@
+[
+  {
+    "repeat": 0,
+    "mode": "fifo",
+    "test": "test_scheduler_basic",
+    "elapsed_ms": 1518.4239320000001,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 02:44:43\t786095\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:91\t=== test_scheduler_basic start ===\n2026-09-15 02:44:44\t786095\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:96\tALL PASS: 7 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 0,
+    "mode": "fifo",
+    "test": "test_fiber_migration",
+    "elapsed_ms": 110.15865000000008,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 02:44:45\t786222\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_migration.cpp:228\tALL PASS: 25 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 0,
+    "mode": "deque",
+    "test": "test_scheduler_basic",
+    "elapsed_ms": 1519.6950110000002,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 02:44:45\t786236\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:91\t=== test_scheduler_basic start ===\n2026-09-15 02:44:46\t786236\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:96\tALL PASS: 7 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 0,
+    "mode": "deque",
+    "test": "test_fiber_migration",
+    "elapsed_ms": 121.51179400000001,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 02:44:46\t786546\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_migration.cpp:228\tALL PASS: 25 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 0,
+    "mode": "steal",
+    "test": "test_scheduler_basic",
+    "elapsed_ms": 1518.8752880000002,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 02:44:46\t786560\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:91\t=== test_scheduler_basic start ===\n2026-09-15 02:44:48\t786560\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:96\tALL PASS: 7 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 0,
+    "mode": "steal",
+    "test": "test_fiber_migration",
+    "elapsed_ms": 5132.5054,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 02:44:53\t786731\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_migration.cpp:228\tALL PASS: 25 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 1,
+    "mode": "fifo",
+    "test": "test_scheduler_basic",
+    "elapsed_ms": 1524.8144740000007,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 02:44:53\t787355\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:91\t=== test_scheduler_basic start ===\n2026-09-15 02:44:54\t787355\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:96\tALL PASS: 7 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 1,
+    "mode": "fifo",
+    "test": "test_fiber_migration",
+    "elapsed_ms": 144.8821769999995,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 02:44:55\t787449\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_migration.cpp:228\tALL PASS: 25 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 1,
+    "mode": "deque",
+    "test": "test_scheduler_basic",
+    "elapsed_ms": 1516.1680419999993,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 02:44:55\t787641\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:91\t=== test_scheduler_basic start ===\n2026-09-15 02:44:56\t787641\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:96\tALL PASS: 7 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 1,
+    "mode": "deque",
+    "test": "test_fiber_migration",
+    "elapsed_ms": 105.59711900000002,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 02:44:56\t787814\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_migration.cpp:228\tALL PASS: 25 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 1,
+    "mode": "steal",
+    "test": "test_scheduler_basic",
+    "elapsed_ms": 1512.7688510000007,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 02:44:56\t787828\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:91\t=== test_scheduler_basic start ===\n2026-09-15 02:44:58\t787828\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:96\tALL PASS: 7 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 1,
+    "mode": "steal",
+    "test": "test_fiber_migration",
+    "elapsed_ms": 5107.925042999999,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 02:45:03\t788130\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_migration.cpp:228\tALL PASS: 25 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 2,
+    "mode": "fifo",
+    "test": "test_scheduler_basic",
+    "elapsed_ms": 1518.9452760000022,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 02:45:03\t788657\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:91\t=== test_scheduler_basic start ===\n2026-09-15 02:45:04\t788657\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:96\tALL PASS: 7 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 2,
+    "mode": "fifo",
+    "test": "test_fiber_migration",
+    "elapsed_ms": 124.3027949999996,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 02:45:04\t788843\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_migration.cpp:228\tALL PASS: 25 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 2,
+    "mode": "deque",
+    "test": "test_scheduler_basic",
+    "elapsed_ms": 1514.7489399999977,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 02:45:04\t788857\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:91\t=== test_scheduler_basic start ===\n2026-09-15 02:45:06\t788857\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:96\tALL PASS: 7 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 2,
+    "mode": "deque",
+    "test": "test_fiber_migration",
+    "elapsed_ms": 125.63190200000099,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 02:45:06\t789064\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_migration.cpp:228\tALL PASS: 25 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 2,
+    "mode": "steal",
+    "test": "test_scheduler_basic",
+    "elapsed_ms": 1517.3682119999976,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 02:45:06\t789078\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:91\t=== test_scheduler_basic start ===\n2026-09-15 02:45:08\t789078\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:96\tALL PASS: 7 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 2,
+    "mode": "steal",
+    "test": "test_fiber_migration",
+    "elapsed_ms": 5111.794222,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 02:45:13\t789337\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_migration.cpp:228\tALL PASS: 25 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 3,
+    "mode": "fifo",
+    "test": "test_scheduler_basic",
+    "elapsed_ms": 1526.8651900000004,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 02:45:13\t789852\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:91\t=== test_scheduler_basic start ===\n2026-09-15 02:45:14\t789852\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:96\tALL PASS: 7 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 3,
+    "mode": "fifo",
+    "test": "test_fiber_migration",
+    "elapsed_ms": 131.99707599999965,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 02:45:14\t790041\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_migration.cpp:228\tALL PASS: 25 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 3,
+    "mode": "deque",
+    "test": "test_scheduler_basic",
+    "elapsed_ms": 1516.5555399999976,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 02:45:14\t790100\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:91\t=== test_scheduler_basic start ===\n2026-09-15 02:45:16\t790100\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:96\tALL PASS: 7 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 3,
+    "mode": "deque",
+    "test": "test_fiber_migration",
+    "elapsed_ms": 103.73135899999761,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 02:45:16\t790454\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_migration.cpp:228\tALL PASS: 25 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 3,
+    "mode": "steal",
+    "test": "test_scheduler_basic",
+    "elapsed_ms": 1517.821136000006,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 02:45:16\t790468\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:91\t=== test_scheduler_basic start ===\n2026-09-15 02:45:17\t790468\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:96\tALL PASS: 7 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 3,
+    "mode": "steal",
+    "test": "test_fiber_migration",
+    "elapsed_ms": 5121.6812139999965,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 02:45:23\t790530\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_migration.cpp:228\tALL PASS: 25 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 4,
+    "mode": "fifo",
+    "test": "test_scheduler_basic",
+    "elapsed_ms": 1517.8274109999984,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 02:45:23\t791251\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:91\t=== test_scheduler_basic start ===\n2026-09-15 02:45:24\t791251\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:96\tALL PASS: 7 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 4,
+    "mode": "fifo",
+    "test": "test_fiber_migration",
+    "elapsed_ms": 124.85442300000432,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 02:45:24\t791345\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_migration.cpp:228\tALL PASS: 25 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 4,
+    "mode": "deque",
+    "test": "test_scheduler_basic",
+    "elapsed_ms": 1514.8398730000044,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 02:45:24\t791359\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:91\t=== test_scheduler_basic start ===\n2026-09-15 02:45:26\t791359\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:96\tALL PASS: 7 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 4,
+    "mode": "deque",
+    "test": "test_fiber_migration",
+    "elapsed_ms": 125.47691599999962,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 02:45:26\t791658\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_migration.cpp:228\tALL PASS: 25 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 4,
+    "mode": "steal",
+    "test": "test_scheduler_basic",
+    "elapsed_ms": 1517.0296630000012,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 02:45:26\t791672\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:91\t=== test_scheduler_basic start ===\n2026-09-15 02:45:27\t791672\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:96\tALL PASS: 7 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 4,
+    "mode": "steal",
+    "test": "test_fiber_migration",
+    "elapsed_ms": 5130.0740769999975,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 02:45:33\t791771\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_migration.cpp:228\tALL PASS: 25 checks\n",
+    "stderr": ""
+  }
+]

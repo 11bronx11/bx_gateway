@@ -1,0 +1,73 @@
+{
+  "date": "2026-09-15T03:25:46.279Z",
+  "head": "cd77c2e029d24259ddbdc2028fe6c3fadbb5efaf",
+  "platform": "linux",
+  "arch": "arm64",
+  "release": "6.8.0-139-generic",
+  "cpus": [
+    {
+      "model": "unknown",
+      "speed": 0,
+      "times": {
+        "user": 4171470,
+        "nice": 3260,
+        "sys": 2698500,
+        "idle": 70717990,
+        "irq": 0
+      }
+    },
+    {
+      "model": "unknown",
+      "speed": 0,
+      "times": {
+        "user": 4193900,
+        "nice": 200,
+        "sys": 2686560,
+        "idle": 70832790,
+        "irq": 0
+      }
+    },
+    {
+      "model": "unknown",
+      "speed": 0,
+      "times": {
+        "user": 4145400,
+        "nice": 70,
+        "sys": 2677500,
+        "idle": 70907780,
+        "irq": 0
+      }
+    },
+    {
+      "model": "unknown",
+      "speed": 0,
+      "times": {
+        "user": 4194970,
+        "nice": 1710,
+        "sys": 2679380,
+        "idle": 70856750,
+        "irq": 0
+      }
+    }
+  ],
+  "compiler": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0\nCopyright (C) 2023 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
+  "load": [
+    1.16,
+    1.57,
+    1.52
+  ],
+  "repeats": 5,
+  "warmups": 1,
+  "build": "/home/bronx/remote/bx_main/build-bx-scheduler-fair",
+  "scale": 8,
+  "workerCounts": [
+    4
+  ],
+  "modes": [
+    "fifo",
+    "deque",
+    "steal_lifo",
+    "steal"
+  ],
+  "cgroup": "0::/user.slice/user-1000.slice/session-5.scope\n"
+}

@@ -1,0 +1,44 @@
+[
+  {
+    "repeat": 0,
+    "mode": "fifo",
+    "status": 0,
+    "stdout": "STAGE thread_handoff 5.738 ms\nSTAGE early_wakeup 87.271 ms\nSTAGE duplicate_dispatch 1.866 ms\nSTAGE cancel_after_migration 1.796 ms\n2026-09-15 02:47:13\t805040\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 0,
+    "mode": "steal",
+    "status": 0,
+    "stdout": "STAGE thread_handoff 12.631 ms\nSTAGE early_wakeup 83.345 ms\nSTAGE duplicate_dispatch 1.120 ms\nSTAGE cancel_after_migration 5002.148 ms\n2026-09-15 02:47:18\t805055\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 1,
+    "mode": "fifo",
+    "status": 0,
+    "stdout": "STAGE thread_handoff 9.197 ms\nSTAGE early_wakeup 89.666 ms\nSTAGE duplicate_dispatch 1.718 ms\nSTAGE cancel_after_migration 1.870 ms\n2026-09-15 02:47:18\t805821\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 1,
+    "mode": "steal",
+    "status": 0,
+    "stdout": "STAGE thread_handoff 3.554 ms\nSTAGE early_wakeup 82.443 ms\nSTAGE duplicate_dispatch 1.271 ms\nSTAGE cancel_after_migration 5003.939 ms\n2026-09-15 02:47:23\t805836\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 2,
+    "mode": "fifo",
+    "status": 0,
+    "stdout": "STAGE thread_handoff 15.080 ms\nSTAGE early_wakeup 104.313 ms\nSTAGE duplicate_dispatch 1.402 ms\nSTAGE cancel_after_migration 1.569 ms\n2026-09-15 02:47:24\t806321\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 2,
+    "mode": "steal",
+    "status": 0,
+    "stdout": "STAGE thread_handoff 3.046 ms\nSTAGE early_wakeup 87.994 ms\nSTAGE duplicate_dispatch 1.325 ms\nSTAGE cancel_after_migration 5006.711 ms\n2026-09-15 02:47:29\t806336\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": ""
+  }
+]

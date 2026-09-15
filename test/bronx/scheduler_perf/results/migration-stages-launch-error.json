@@ -1,0 +1,14 @@
+[
+  {
+    "repeat": 0,
+    "mode": "fifo",
+    "status": 0,
+    "stdout": "STAGE thread_handoff 7.958 ms\nSTAGE early_wakeup 105.863 ms\nSTAGE duplicate_dispatch 22.890 ms\nSTAGE cancel_after_migration 0.342 ms\n2026-09-15 02:46:53\t802428\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": ""
+  },
+  {
+    "repeat": 0,
+    "mode": "steal",
+    "status": null
+  }
+]

@@ -1,19 +1,44 @@
 # Bronx Worker-Stealing Scheduler Plan
 
+## 2026-09-15 公平与唤醒修复复测后的调整
+
+已完成当前 FIFO、共享 deque、修复后 LIFO 对照和公平 stealing 原型的真实框架测试，
+详见[性能报告](WORKER_STEALING_PERFORMANCE_REPORT.md)。生产调度器仍为共享 FIFO。
+
+此前暴露的两个问题都已在隔离原型中处理并复测：
+
+1. owner 改为 FIFO 后，128 个 Fiber 首次执行 P99 为 **0.966 ms**，当前共享 FIFO 为
+   **1.391 ms**；同唤醒协议的 LIFO 对照为 **103.936 ms**。专项公平性测试中，公平版
+   的 `max_start_step=0`，LIFO 对照为 `8192` 并按预期失败。
+2. 约 5 秒延迟实际发生在取消前的多 worker rendezvous。共享 ET pipe 的通知可能被错误
+   worker 消费，导致拥有本地任务的 worker 等待 5000 ms `epoll_wait` 兜底。修复版改为
+   每 worker 独立 eventfd，并采用“发布 waiting -> 复查全部可运行来源 -> poll 私有
+   eventfd 与共享 epoll fd”的顺序。公平 stealing 连续 30 次取消到恢复中位数为
+   **21 us**、最慢 **61 us**；完整取消阶段最慢 **2.408 ms**，40 轮 rendezvous 最慢
+   **0.249 ms**。
+
+修复后的 4-worker 测量中，批量投递为 FIFO 的 **2.469 倍**，多 worker 派生小任务为
+**3.309 倍**，yield 为 **6.179 倍**。计算、混合、timer 和 socket 未测出稳定差异；
+外部逐条投递中位数仍下降 **18.6%**，每任务 CPU 从 2.210 us 增至 2.637 us。
+
+因此继续保留共享 FIFO 为生产默认模式。生产实施必须把公平 owner FIFO、定向唤醒协议
+和共享外部 injection queue 一起落地，再按相同测试复测；当前原型不能直接替换生产代码，
+也不能把合成负载结果外推为 Gateway QPS。
+
 ## 结论
 
-当前调度器改成 worker stealing 是可行的，难度为中等。核心改动集中在
-`BxScheduler`，但不能只把 `std::list` 换成 `std::deque`：任务路由、定向线程语义、
-Fiber 的原子占用、epoll 唤醒和停止条件必须一起调整。
+当前调度器改成 worker stealing 是可行的，难度为中等。改动跨越 `BxScheduler` 和
+`BxIoManager` 的等待/唤醒协议，不能只把 `std::list` 换成 `std::deque`：任务路由、
+定向线程语义、Fiber 的原子占用、epoll 唤醒和停止条件必须一起调整。
 
 建议先实现“每 worker 一个可窃取双端队列”的正确性版本，使用短临界区锁保护队列，
 完成真实多 worker 回归后再考虑无锁 Chase-Lev 队列。当前代码已经有跨 worker Fiber
 恢复所需的 `tryActivate()`，因此不需要先改 Fiber 上下文 ABI。
 
 第一版的代码范围可控制在 `src/bronx/core/include/exec.h`、
-`src/bronx/core/src/exec.cpp` 和 scheduler 专项测试，属于中等规模的框架并发改造；
-`fiber.cpp`、fcontext 汇编、Gateway 协议和运行配置不应随第一版一起改。真正困难的部分
-是并发协议和停止边界，而不是 deque 容器本身。
+`src/bronx/core/src/exec.cpp`、`src/bronx/core/src/reactor.cpp` 和 scheduler 专项测试，
+属于中等规模的框架并发改造；`fiber.cpp`、fcontext 汇编、Gateway 协议和运行配置不应
+随第一版一起改。真正困难的部分是并发协议和停止边界，而不是 deque 容器本身。
 
 ## 当前实现核查
 
@@ -63,8 +88,8 @@ cmake --build build-bx-tests --target test_scheduler_basic test_fiber_migration 
 
 第一版队列建议使用 `std::deque<ScheduleTask>` + `BxMutex`：
 
-- owner 入队和本地取任务使用一端；
-- thief 从另一端取任务；
+- 所有本地任务从队尾入队，owner 从队首取最旧的可运行任务，保持 FIFO 公平性；
+- thief 也从队首扫描并取未定向任务，跳过 pinned 任务；
 - 每次只在队列操作期间持锁，绝不在锁内执行 Fiber 或 callback。
 
 这样先降低内存生命周期和 ABA 风险。只有在普通回归和基准确认锁竞争确实成为瓶颈
@@ -73,17 +98,18 @@ cmake --build build-bx-tests --target test_scheduler_basic test_fiber_migration 
 ### 2. 任务路由
 
 - worker 内产生的未定向任务优先进入当前 worker 的 owner 端。
-- 管理线程或没有 scheduler TLS 的线程使用 round-robin 起点，再按空闲/队列长度做
-  简单选择；不能读取未同步的 deque size。
+- 管理线程或没有 scheduler TLS 的线程把未定向任务写入共享 FIFO injection queue；
+  worker 在本地执行达到公平预算或本地队列为空时，从 injection queue 批量领取。批量
+  上限和检查频率由基准确定，不能让持续本地任务饿死外部任务。
 - `post(fiber, threadId)` 先通过 thread id 映射到目标 worker，进入该 worker 的
   pinned 队列或带 `pinnedWorker` 标志的任务。
 - pinned 任务不能被其他 worker steal，目标 worker 停止前必须继续 drain；无效 thread
   id 保持现有行为，需定义为回退到普通队列还是拒绝，并加测试固定下来。
-- 未定向任务允许被 steal。owner 优先本地取，取不到时按确定的轮询或伪随机顺序尝试
-  其他 worker，避免所有线程同时撞同一个队列。
+- 未定向任务允许被 steal。worker 在本地队列和 injection queue 都没有可运行任务时，
+  按确定的轮询或伪随机顺序尝试其他 worker，避免所有线程同时撞同一个队列。
 
 当前单 worker 下的提交顺序应继续保持 FIFO 兼容。多 worker 下现有实现本来就没有全局
-顺序保证；采用 owner 一端和 thief 另一端后，文档和测试应明确只保证每个任务最终一次
+顺序保证；改为每 worker FIFO 加跨队列窃取后，文档和测试应明确只保证每个任务最终一次
 执行，不保证跨 worker 全局顺序。
 
 ### 3. Fiber 与 callback 生命周期
@@ -97,15 +123,20 @@ cmake --build build-bx-tests --target test_scheduler_basic test_fiber_migration 
 
 ### 4. 唤醒、idle 和停止
 
-- 保留 `idleThreadCount_`，但把“是否需要唤醒”改为基于任务投递目标和可运行任务总量
-  的协议：本地入队唤醒一个 idle worker，外部批量入队按需唤醒多个，stop 时唤醒全部。
-- 对 `BxIoManager`，继续使用现有 pipe；必须验证 pipe ET 合并、worker 进入
-  `epoll_wait` 前后的竞态，不允许依赖固定超时才能取到任务。
-- `stopped()` 聚合所有 worker deque 是否为空、active 数是否为零，再叠加
-  `BxIoManager` 的 pending IO 和 one-shot timer 条件。
+- 为每个 worker 建立稳定的定向唤醒句柄；Linux `BxIoManager` 使用非阻塞 eventfd。
+  普通任务优先唤醒所属 worker，否则只唤醒一个可偷取任务的 worker；pinned 任务只唤醒
+  目标 worker；外部批量投递按可领取任务数唤醒，stop 才唤醒全部。
+- worker 必须先原子发布 waiting，再复查本地队列、injection queue 和可窃取队列，最后
+  才进入 `poll(private eventfd + shared epoll fd)`。只有对应 worker 消费自己的 eventfd；
+  Reactor 随后用非阻塞 `epoll_wait` 提取共享 I/O 事件。
+- 生产实现移除共享 pipe 的 scheduler 唤醒职责，不能同时保留两套含义重叠的通知协议；
+  不允许依赖 5000 ms 固定超时才能发现已入队任务。
+- `stopped()` 聚合 injection queue 和所有 worker deque 是否为空、active 数是否为零，
+  再叠加 `BxIoManager` 的 pending IO 和 one-shot timer 条件。
 - stop/join 的管理线程约束保持不变；停止期间不再接收新任务，已接受任务先 drain，
   各 worker 退出时接力唤醒剩余 worker。
-- `getTaskCount()` 改为读取所有队列的快照；统计允许轻微瞬时误差，但不能破坏停止判断。
+- `getTaskCount()` 改为读取 injection queue 与所有 worker 队列的快照；统计允许轻微瞬时
+  误差，但不能破坏停止判断。
 
 ### 5. 可观测性与回滚
 
@@ -126,18 +157,19 @@ stealing 间切换。切换点应只影响任务选择，不改变 Fiber、IO、
 
 ### 阶段 1：队列和 worker 路由
 
-1. 在 `exec.h/exec.cpp` 引入 Worker、TLS worker index、thread id 映射和每 worker deque。
-2. 实现本地 push/pop、外部路由、thief steal；先使用锁保护 deque。
+1. 在 `exec.h/exec.cpp` 引入 Worker、TLS worker index、thread id 映射、每 worker deque
+   和共享 injection queue。
+2. 实现公平 owner FIFO、外部批量领取和 thief steal；先使用锁保护队列。
 3. 保持 `post()` 两种重载、`thread` 参数、`getTaskCount()` 和 `BxScheduler` 生命周期。
 4. 加入调度 debug 统计和可选 FIFO/stealing 模式。
 
 ### 阶段 2：IO、Fiber 和 shutdown 联动
 
-1. 调整 `run()` 的任务选择、CAS 占用、tickle 和 idle 进出计数。
+1. 调整 `run()` 的任务选择、CAS 占用、定向 tickle 和 idle 进出计数。
 2. 逐项验证 Timer、hook sleep、socket readiness、跨 worker cancel 和
    `TaskScope::requestClose/join`。
-3. 修正 aggregate stopped 判断和 ET pipe 唤醒，覆盖“任务已在某队列但所有 worker
-   正在 idle”的场景。
+3. 在 `reactor.cpp` 接入私有 eventfd 与共享 epoll fd 的联合等待，修正 aggregate stopped
+   判断，覆盖“任务已在某队列但所属 worker 正在 idle”和“发布 waiting 时并发 post”。
 
 ### 阶段 3：普通回归与压力验证
 
@@ -165,6 +197,8 @@ stealing 间切换。切换点应只影响任务选择，不改变 Fiber、IO、
   early wakeup 和 cancel-after-migration 场景，并增加 stealing 路径触发。
 - **唤醒竞态**：所有 worker 进入 idle/epoll 后投递任务，限时断言任务被执行，不允许靠
   5 秒 epoll 超时通过。
+- **外部注入**：单线程逐条 post 与批量 post 都必须覆盖；断言共享 injection queue 的
+  FIFO、公平领取和恰好一次，并把吞吐与每任务 CPU 成本同当前 FIFO 比较。
 - **停止 drain**：多队列有待执行任务、active Fiber、pending timer/IO 时 stop，断言
   全部已接受任务完成且 worker 都 join；重复 stop 保持幂等。
 - **计数一致性**：并发 post、steal、执行和 stop 期间读取 `getTaskCount()`，只要求快照
@@ -181,6 +215,10 @@ stealing 间切换。切换点应只影响任务选择，不改变 Fiber、IO、
 3. pinned 任务没有跨 worker 执行；未定向任务可以跨 worker 执行并能观测到成功 steal。
 4. stop/join 在有任务、有 IO 等待和有 TaskScope consumer 时都能完成，且不依赖超时兜底。
 5. Debug 与 RelWithDebInfo 的普通构建通过；报告中明确吞吐/延迟测量的机器和参数。
+6. 公平性专项测试保持 `max_start_step=0`；跨 worker rendezvous 和取消阶段设置 1 秒
+   硬超时，不能靠 5000 ms epoll 超时通过，并单独报告实际最慢值。
+7. 外部逐条投递的吞吐和每任务 CPU 成本相对 FIFO 退化均不超过 5%；未达到前不切换
+   生产默认调度器。
 
 本计划不安排 ASan、UBSan、TSan，也不把 sanitizer 结果作为验收条件。当前 fcontext
 手工栈切换尚未做 sanitizer 适配，后续若要补做应另开独立任务，不与本次 stealing
@@ -192,8 +230,8 @@ stealing 间切换。切换点应只影响任务选择，不改变 Fiber、IO、
   栈并发执行；CAS 和“只从队列取 SUSPENDED Fiber”必须保留。
 - **定向任务饥饿**：pinned 队列不能被偷，目标 worker 长时间阻塞时需要清晰的唤醒和
   关闭策略；不能为了均衡而偷偷改变 thread 参数语义。
-- **ET 唤醒丢失**：pipe 写入合并和 idle/epoll 竞态可能让任务滞留；必须用限时测试复现并
-  证明唤醒协议，而不是放宽等待时间。
+- **定向唤醒丢失**：waiting 发布、二次扫描和 `poll` 的顺序错误会让任务滞留；必须用
+  限时测试覆盖该竞态，并证明通知由目标 worker 消费，而不是放宽等待时间。
 - **停止计数错误**：只检查某个队列会提前退出，过度依赖全局 pending 计数又可能让
   `TaskScope` 或定时器无法结束；所有状态必须在同一停止协议下收敛。
 - **性能收益不确定**：任务很短或 worker 数较少时，队列锁和 steal 扫描成本可能超过

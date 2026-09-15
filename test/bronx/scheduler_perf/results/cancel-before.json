@@ -1,0 +1,72 @@
+[
+  {
+    "i": 0,
+    "mode": "fifo",
+    "status": 0,
+    "stdout": "CANCEL construct_us=376 ready_us=75 park_us=208 resume_us=27 exit_after_resume_us=66 total_us=766\n",
+    "stderr": ""
+  },
+  {
+    "i": 0,
+    "mode": "steal",
+    "status": 0,
+    "stdout": "CANCEL construct_us=238 ready_us=5005338 park_us=209 resume_us=49 exit_after_resume_us=199 total_us=5006073\n",
+    "stderr": ""
+  },
+  {
+    "i": 1,
+    "mode": "fifo",
+    "status": 0,
+    "stdout": "CANCEL construct_us=604 ready_us=307 park_us=367 resume_us=1741 exit_after_resume_us=80 total_us=3128\n",
+    "stderr": ""
+  },
+  {
+    "i": 1,
+    "mode": "steal",
+    "status": 0,
+    "stdout": "CANCEL construct_us=395 ready_us=5005733 park_us=265 resume_us=45 exit_after_resume_us=334 total_us=5006849\n",
+    "stderr": ""
+  },
+  {
+    "i": 2,
+    "mode": "fifo",
+    "status": 0,
+    "stdout": "CANCEL construct_us=2273 ready_us=145 park_us=1471 resume_us=2531 exit_after_resume_us=283 total_us=6728\n",
+    "stderr": ""
+  },
+  {
+    "i": 2,
+    "mode": "steal",
+    "status": 0,
+    "stdout": "CANCEL construct_us=628 ready_us=5007908 park_us=568 resume_us=88 exit_after_resume_us=294 total_us=5009612\n",
+    "stderr": ""
+  },
+  {
+    "i": 3,
+    "mode": "fifo",
+    "status": 0,
+    "stdout": "CANCEL construct_us=862 ready_us=167 park_us=239 resume_us=96 exit_after_resume_us=151 total_us=1559\n",
+    "stderr": ""
+  },
+  {
+    "i": 3,
+    "mode": "steal",
+    "status": 0,
+    "stdout": "CANCEL construct_us=482 ready_us=5005334 park_us=364 resume_us=34 exit_after_resume_us=239 total_us=5006614\n",
+    "stderr": ""
+  },
+  {
+    "i": 4,
+    "mode": "fifo",
+    "status": 0,
+    "stdout": "CANCEL construct_us=724 ready_us=124 park_us=223 resume_us=35 exit_after_resume_us=104 total_us=1236\n",
+    "stderr": ""
+  },
+  {
+    "i": 4,
+    "mode": "steal",
+    "status": 0,
+    "stdout": "CANCEL construct_us=835 ready_us=119 park_us=234 resume_us=46 exit_after_resume_us=92 total_us=1363\n",
+    "stderr": ""
+  }
+]

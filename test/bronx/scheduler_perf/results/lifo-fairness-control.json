@@ -1,0 +1,7 @@
+{
+  "expected_status": 1,
+  "status": 1,
+  "signal": null,
+  "stdout": "FAIRNESS observers=128 hot_rounds=8192 max_start_step=8192 max_start_us=23229.891\n",
+  "stderr": ""
+}

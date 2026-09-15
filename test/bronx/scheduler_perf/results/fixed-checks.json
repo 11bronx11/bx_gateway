@@ -1,0 +1,3102 @@
+[
+  {
+    "test": "check_wakeup",
+    "mode": "fifo",
+    "repeat": 0,
+    "args": [],
+    "elapsed_ms": 21.445483999999993,
+    "status": 0,
+    "signal": null,
+    "stdout": "WAKEUP PASS rounds=40 max_ready_ms=1.036\n",
+    "stderr": ""
+  },
+  {
+    "test": "check_fairness",
+    "mode": "fifo",
+    "repeat": 0,
+    "args": [],
+    "elapsed_ms": 65.38986799999999,
+    "status": 0,
+    "signal": null,
+    "stdout": "FAIRNESS observers=128 hot_rounds=8192 max_start_step=0 max_start_us=13018.817\n",
+    "stderr": ""
+  },
+  {
+    "test": "test_scheduler_basic",
+    "mode": "fifo",
+    "repeat": 0,
+    "args": [],
+    "elapsed_ms": 1518.8293230000002,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 03:25:09\t1083889\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:91\t=== test_scheduler_basic start ===\n2026-09-15 03:25:10\t1083889\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:96\tALL PASS: 7 checks\n",
+    "stderr": ""
+  },
+  {
+    "test": "test_iomanager_cancel",
+    "mode": "fifo",
+    "repeat": 0,
+    "args": [],
+    "elapsed_ms": 1418.4361439999998,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 03:25:11\t1084123\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_iomanager_cancel.cpp:166\t=== test_iomanager_cancel start ===\n2026-09-15 03:25:12\t1084123\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_iomanager_cancel.cpp:170\tALL PASS: 17 checks\n",
+    "stderr": ""
+  },
+  {
+    "test": "test_timer",
+    "mode": "fifo",
+    "repeat": 0,
+    "args": [],
+    "elapsed_ms": 2179.5335010000003,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 03:25:12\t1084267\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_timer.cpp:153\t=== test_timer start ===\n2026-09-15 03:25:14\t1084267\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_timer.cpp:161\tALL PASS: 13 checks\n",
+    "stderr": ""
+  },
+  {
+    "test": "test_fiber_sync",
+    "mode": "fifo",
+    "repeat": 0,
+    "args": [],
+    "elapsed_ms": 175.03992000000017,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 03:25:14\t1084501\ttask-test_0\t11\t[ERROR]\t[root]\t/home/bronx/remote/bx_main/build-bx-scheduler-fair/runtime/fifo/bronx/core/include/task_queue.h:79\ttask queue task failed: expected\n2026-09-15 03:25:14\t1084496\tscope-stop-test\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_sync.cpp:65\tALL PASS: 37 checks\n",
+    "stderr": ""
+  },
+  {
+    "test": "test_fiber_errno",
+    "mode": "fifo",
+    "repeat": 0,
+    "args": [],
+    "elapsed_ms": 263.57800899999984,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 03:25:14\t1084505\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:145\terrno isolation: 512 forced migrations\n2026-09-15 03:25:14\t1084505\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\trecv timeout: workers=1084507,1084508,1084507 result=-1 errno=110 fiber_errno=110 after_yield=110\n2026-09-15 03:25:14\t1084505\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tread timeout: workers=1084507,1084508,1084507 result=-1 errno=110 fiber_errno=110 after_yield=110\n2026-09-15 03:25:14\t1084505\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tforeign abortEvent: workers=1084507,1084508,1084507 result=-1 errno=125 fiber_errno=125 after_yield=125\n2026-09-15 03:25:14\t1084505\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tforeign close: workers=1084507,1084508,1084507 result=-1 errno=125 fiber_errno=125 after_yield=125\n2026-09-15 03:25:14\t1084505\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\trecv EFAULT after readiness: workers=1084507,1084508,1084507 result=-1 errno=14 fiber_errno=14 after_yield=14\n2026-09-15 03:25:14\t1084505\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tunmanaged bad fd: workers=1084507,1084507,1084508 result=-1 errno=9 fiber_errno=9 after_yield=9\n2026-09-15 03:25:14\t1084505\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tuser nonblocking recv: workers=1084507,1084507,1084508 result=-1 errno=11 fiber_errno=11 after_yield=11\n2026-09-15 03:25:14\t1084505\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tarmEvent invalid fd: workers=1084507,1084507,1084508 result=-1 errno=9 fiber_errno=9 after_yield=9\n2026-09-15 03:25:14\t1084507\t_0\t23\t[ERROR]\t[system]\t/home/bronx/remote/bx_main/build-bx-scheduler-fair/runtime/fifo/bronx/core/src/reactor.cpp:144\tepoll_ctl(3, 1, 6, 2147483649):-1 (1) (Operation not permitted) fd_ctx->events=0\n2026-09-15 03:25:14\t1084505\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tarmEvent epoll failure: workers=1084507,1084507,1084508 result=-1 errno=1 fiber_errno=1 after_yield=1\n2026-09-15 03:25:14\t1084505\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tconnect immediate EINVAL: workers=1084507,1084507,1084508 result=-1 errno=22 fiber_errno=22 after_yield=22\n2026-09-15 03:25:14\t1084505\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tconnect SO_ERROR refusal: workers=1084507,1084508,1084507 result=-1 errno=111 fiber_errno=111 after_yield=111\n2026-09-15 03:25:14\t1084505\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tconnect timeout: workers=1084507,1084508,1084507 result=-1 errno=110 fiber_errno=110 after_yield=110\n2026-09-15 03:25:14\t1084505\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tconnect cancellation: workers=1084507,1084508,1084507 result=-1 errno=125 fiber_errno=125 after_yield=125\n2026-09-15 03:25:14\t1084508\t_1\t32\t[ERROR]\t[system]\t/home/bronx/remote/bx_main/build-bx-scheduler-fair/runtime/fifo/bronx/net/src/net_socket.cpp:321\tsock=7 connect(127.0.0.1:40927) error errno=111 errstr=Connection refused\n2026-09-15 03:25:14\t1084505\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tBxSocket connect refusal: workers=1084507,1084508,1084507 result=-1 errno=111 fiber_errno=111 after_yield=111\n2026-09-15 03:25:14\t1084508\t_1\t34\t[ERROR]\t[system]\t/home/bronx/remote/bx_main/build-bx-scheduler-fair/runtime/fifo/bronx/net/src/net_socket.cpp:339\tsock=7 connect(127.0.0.1:38695) timeout=1000 error errno=111 errstr=Connection refused\n2026-09-15 03:25:14\t1084505\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tBxSocket timed connect refusal: workers=1084507,1084508,1084507 result=-1 errno=111 fiber_errno=111 after_yield=111\n2026-09-15 03:25:15\t1084505\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tBxSocketStream timeout: workers=1084507,1084508,1084507 result=-1 errno=110 fiber_errno=110 after_yield=110\n2026-09-15 03:25:15\t1084505\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tBxSocketStream disconnected: workers=1084507,1084507,1084508 result=-1 errno=107 fiber_errno=107 after_yield=107\n2026-09-15 03:25:15\t1084505\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tBxSocket accept cancellation: workers=1084507,1084508,1084507 result=-1 errno=125 fiber_errno=125 after_yield=125\n2026-09-15 03:25:15\t1084505\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tBxTcpServer accept loop cancellation: workers=1084507,1084508,1084507 result=-1 errno=125 fiber_errno=125 after_yield=125\n2026-09-15 03:25:15\t1084505\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:354\ttimeout publication: 1024 real recv timeouts, 46 observed migrations\n2026-09-15 03:25:15\t1084505\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:371\tALL PASS: 1317 checks\n",
+    "stderr": ""
+  },
+  {
+    "test": "check_cancel",
+    "mode": "fifo",
+    "repeat": 0,
+    "args": [],
+    "elapsed_ms": 12.039523999999801,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=1507 ready_us=64 park_us=213 resume_us=57 exit_after_resume_us=57 total_us=1913\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 1507,
+      "ready_us": 64,
+      "park_us": 213,
+      "resume_us": 57,
+      "exit_after_resume_us": 57,
+      "total_us": 1913
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "fifo",
+    "repeat": 0,
+    "args": [],
+    "elapsed_ms": 99.81626899999992,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.782 ms\nSTAGE early_wakeup 85.026 ms\nSTAGE duplicate_dispatch 1.465 ms\nSTAGE cancel_after_migration 1.527 ms\n2026-09-15 03:25:15\t1084567\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.527
+  },
+  {
+    "test": "check_cancel",
+    "mode": "fifo",
+    "repeat": 1,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.1691219999993336,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=212 ready_us=66 park_us=208 resume_us=40 exit_after_resume_us=230 total_us=767\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 212,
+      "ready_us": 66,
+      "park_us": 208,
+      "resume_us": 40,
+      "exit_after_resume_us": 230,
+      "total_us": 767
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "fifo",
+    "repeat": 1,
+    "args": [],
+    "elapsed_ms": 95.26153199999953,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 7.573 ms\nSTAGE early_wakeup 82.883 ms\nSTAGE duplicate_dispatch 1.230 ms\nSTAGE cancel_after_migration 1.675 ms\n2026-09-15 03:25:15\t1084585\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.675
+  },
+  {
+    "test": "check_cancel",
+    "mode": "fifo",
+    "repeat": 2,
+    "args": [],
+    "elapsed_ms": 2.032379000000219,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=276 ready_us=60 park_us=169 resume_us=48 exit_after_resume_us=59 total_us=621\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 276,
+      "ready_us": 60,
+      "park_us": 169,
+      "resume_us": 48,
+      "exit_after_resume_us": 59,
+      "total_us": 621
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "fifo",
+    "repeat": 2,
+    "args": [],
+    "elapsed_ms": 99.58469400000013,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 4.979 ms\nSTAGE early_wakeup 89.164 ms\nSTAGE duplicate_dispatch 1.425 ms\nSTAGE cancel_after_migration 1.575 ms\n2026-09-15 03:25:15\t1084603\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.575
+  },
+  {
+    "test": "check_cancel",
+    "mode": "fifo",
+    "repeat": 3,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.1316249999999854,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=201 ready_us=92 park_us=209 resume_us=46 exit_after_resume_us=229 total_us=786\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 201,
+      "ready_us": 92,
+      "park_us": 209,
+      "resume_us": 46,
+      "exit_after_resume_us": 229,
+      "total_us": 786
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "fifo",
+    "repeat": 3,
+    "args": [],
+    "elapsed_ms": 95.60518499999944,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 2.963 ms\nSTAGE early_wakeup 84.280 ms\nSTAGE duplicate_dispatch 3.231 ms\nSTAGE cancel_after_migration 2.784 ms\n2026-09-15 03:25:15\t1084658\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 2.784
+  },
+  {
+    "test": "check_cancel",
+    "mode": "fifo",
+    "repeat": 4,
+    "args": [],
+    "elapsed_ms": 2.000296000000162,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=228 ready_us=85 park_us=208 resume_us=38 exit_after_resume_us=59 total_us=629\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 228,
+      "ready_us": 85,
+      "park_us": 208,
+      "resume_us": 38,
+      "exit_after_resume_us": 59,
+      "total_us": 629
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "fifo",
+    "repeat": 4,
+    "args": [],
+    "elapsed_ms": 100.61657000000014,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 5.496 ms\nSTAGE early_wakeup 90.340 ms\nSTAGE duplicate_dispatch 1.365 ms\nSTAGE cancel_after_migration 1.475 ms\n2026-09-15 03:25:15\t1084718\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.475
+  },
+  {
+    "test": "check_cancel",
+    "mode": "fifo",
+    "repeat": 5,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.550065999999788,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=243 ready_us=81 park_us=209 resume_us=22 exit_after_resume_us=262 total_us=827\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 243,
+      "ready_us": 81,
+      "park_us": 209,
+      "resume_us": 22,
+      "exit_after_resume_us": 262,
+      "total_us": 827
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "fifo",
+    "repeat": 5,
+    "args": [],
+    "elapsed_ms": 99.11396299999979,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.058 ms\nSTAGE early_wakeup 91.285 ms\nSTAGE duplicate_dispatch 1.265 ms\nSTAGE cancel_after_migration 1.517 ms\n2026-09-15 03:25:15\t1084788\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.517
+  },
+  {
+    "test": "check_cancel",
+    "mode": "fifo",
+    "repeat": 6,
+    "args": [],
+    "elapsed_ms": 1.9810049999996409,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=238 ready_us=69 park_us=209 resume_us=21 exit_after_resume_us=50 total_us=597\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 238,
+      "ready_us": 69,
+      "park_us": 209,
+      "resume_us": 21,
+      "exit_after_resume_us": 50,
+      "total_us": 597
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "fifo",
+    "repeat": 6,
+    "args": [],
+    "elapsed_ms": 98.49577899999986,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 7.708 ms\nSTAGE early_wakeup 85.498 ms\nSTAGE duplicate_dispatch 1.369 ms\nSTAGE cancel_after_migration 1.336 ms\n2026-09-15 03:25:15\t1084864\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.336
+  },
+  {
+    "test": "check_cancel",
+    "mode": "fifo",
+    "repeat": 7,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.041877000000568,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=205 ready_us=51 park_us=176 resume_us=38 exit_after_resume_us=238 total_us=719\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 205,
+      "ready_us": 51,
+      "park_us": 176,
+      "resume_us": 38,
+      "exit_after_resume_us": 238,
+      "total_us": 719
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "fifo",
+    "repeat": 7,
+    "args": [],
+    "elapsed_ms": 97.37148999999954,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 4.348 ms\nSTAGE early_wakeup 88.219 ms\nSTAGE duplicate_dispatch 1.268 ms\nSTAGE cancel_after_migration 1.414 ms\n2026-09-15 03:25:15\t1084901\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.414
+  },
+  {
+    "test": "check_cancel",
+    "mode": "fifo",
+    "repeat": 8,
+    "args": [],
+    "elapsed_ms": 1.7943869999999151,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=149 ready_us=41 park_us=205 resume_us=19 exit_after_resume_us=29 total_us=451\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 149,
+      "ready_us": 41,
+      "park_us": 205,
+      "resume_us": 19,
+      "exit_after_resume_us": 29,
+      "total_us": 451
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "fifo",
+    "repeat": 8,
+    "args": [],
+    "elapsed_ms": 93.15524000000005,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.161 ms\nSTAGE early_wakeup 85.420 ms\nSTAGE duplicate_dispatch 1.201 ms\nSTAGE cancel_after_migration 1.352 ms\n2026-09-15 03:25:15\t1085006\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.352
+  },
+  {
+    "test": "check_cancel",
+    "mode": "fifo",
+    "repeat": 9,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.138582000000497,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=198 ready_us=55 park_us=205 resume_us=53 exit_after_resume_us=214 total_us=756\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 198,
+      "ready_us": 55,
+      "park_us": 205,
+      "resume_us": 53,
+      "exit_after_resume_us": 214,
+      "total_us": 756
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "fifo",
+    "repeat": 9,
+    "args": [],
+    "elapsed_ms": 93.6305139999995,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 4.429 ms\nSTAGE early_wakeup 83.143 ms\nSTAGE duplicate_dispatch 1.982 ms\nSTAGE cancel_after_migration 1.471 ms\n2026-09-15 03:25:16\t1085024\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.471
+  },
+  {
+    "test": "check_cancel",
+    "mode": "fifo",
+    "repeat": 10,
+    "args": [],
+    "elapsed_ms": 1.9985880000003817,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=219 ready_us=76 park_us=215 resume_us=20 exit_after_resume_us=58 total_us=599\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 219,
+      "ready_us": 76,
+      "park_us": 215,
+      "resume_us": 20,
+      "exit_after_resume_us": 58,
+      "total_us": 599
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "fifo",
+    "repeat": 10,
+    "args": [],
+    "elapsed_ms": 92.56780699999945,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 4.660 ms\nSTAGE early_wakeup 82.543 ms\nSTAGE duplicate_dispatch 1.265 ms\nSTAGE cancel_after_migration 1.660 ms\n2026-09-15 03:25:16\t1085042\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.66
+  },
+  {
+    "test": "check_cancel",
+    "mode": "fifo",
+    "repeat": 11,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 3.9345949999997174,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=229 ready_us=104 park_us=216 resume_us=61 exit_after_resume_us=198 total_us=819\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 229,
+      "ready_us": 104,
+      "park_us": 216,
+      "resume_us": 61,
+      "exit_after_resume_us": 198,
+      "total_us": 819
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "fifo",
+    "repeat": 11,
+    "args": [],
+    "elapsed_ms": 91.81496200000038,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.676 ms\nSTAGE early_wakeup 82.772 ms\nSTAGE duplicate_dispatch 1.422 ms\nSTAGE cancel_after_migration 1.394 ms\n2026-09-15 03:25:16\t1085060\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.394
+  },
+  {
+    "test": "check_cancel",
+    "mode": "fifo",
+    "repeat": 12,
+    "args": [],
+    "elapsed_ms": 2.0032540000001973,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=217 ready_us=67 park_us=207 resume_us=72 exit_after_resume_us=67 total_us=640\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 217,
+      "ready_us": 67,
+      "park_us": 207,
+      "resume_us": 72,
+      "exit_after_resume_us": 67,
+      "total_us": 640
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "fifo",
+    "repeat": 12,
+    "args": [],
+    "elapsed_ms": 94.71672200000012,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 6.722 ms\nSTAGE early_wakeup 83.217 ms\nSTAGE duplicate_dispatch 1.234 ms\nSTAGE cancel_after_migration 1.478 ms\n2026-09-15 03:25:16\t1085078\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.478
+  },
+  {
+    "test": "check_cancel",
+    "mode": "fifo",
+    "repeat": 13,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.1045420000000377,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=190 ready_us=66 park_us=208 resume_us=40 exit_after_resume_us=235 total_us=748\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 190,
+      "ready_us": 66,
+      "park_us": 208,
+      "resume_us": 40,
+      "exit_after_resume_us": 235,
+      "total_us": 748
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "fifo",
+    "repeat": 13,
+    "args": [],
+    "elapsed_ms": 93.73813500000051,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 4.095 ms\nSTAGE early_wakeup 84.326 ms\nSTAGE duplicate_dispatch 1.232 ms\nSTAGE cancel_after_migration 1.355 ms\n2026-09-15 03:25:16\t1085096\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.355
+  },
+  {
+    "test": "check_cancel",
+    "mode": "fifo",
+    "repeat": 14,
+    "args": [],
+    "elapsed_ms": 2.045669000000089,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=201 ready_us=68 park_us=208 resume_us=74 exit_after_resume_us=92 total_us=653\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 201,
+      "ready_us": 68,
+      "park_us": 208,
+      "resume_us": 74,
+      "exit_after_resume_us": 92,
+      "total_us": 653
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "fifo",
+    "repeat": 14,
+    "args": [],
+    "elapsed_ms": 94.01224999999977,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 5.740 ms\nSTAGE early_wakeup 84.007 ms\nSTAGE duplicate_dispatch 1.190 ms\nSTAGE cancel_after_migration 1.593 ms\n2026-09-15 03:25:16\t1085114\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.593
+  },
+  {
+    "test": "check_cancel",
+    "mode": "fifo",
+    "repeat": 15,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.1184999999995853,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=218 ready_us=81 park_us=208 resume_us=19 exit_after_resume_us=256 total_us=792\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 218,
+      "ready_us": 81,
+      "park_us": 208,
+      "resume_us": 19,
+      "exit_after_resume_us": 256,
+      "total_us": 792
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "fifo",
+    "repeat": 15,
+    "args": [],
+    "elapsed_ms": 96.5101510000004,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 4.735 ms\nSTAGE early_wakeup 86.813 ms\nSTAGE duplicate_dispatch 1.363 ms\nSTAGE cancel_after_migration 1.402 ms\n2026-09-15 03:25:16\t1085132\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.402
+  },
+  {
+    "test": "check_cancel",
+    "mode": "fifo",
+    "repeat": 16,
+    "args": [],
+    "elapsed_ms": 2.015212000000247,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=239 ready_us=79 park_us=209 resume_us=48 exit_after_resume_us=66 total_us=649\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 239,
+      "ready_us": 79,
+      "park_us": 209,
+      "resume_us": 48,
+      "exit_after_resume_us": 66,
+      "total_us": 649
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "fifo",
+    "repeat": 16,
+    "args": [],
+    "elapsed_ms": 90.93303800000012,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.207 ms\nSTAGE early_wakeup 83.309 ms\nSTAGE duplicate_dispatch 1.409 ms\nSTAGE cancel_after_migration 1.391 ms\n2026-09-15 03:25:16\t1085150\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.391
+  },
+  {
+    "test": "check_cancel",
+    "mode": "fifo",
+    "repeat": 17,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.0816670000003796,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=193 ready_us=67 park_us=208 resume_us=45 exit_after_resume_us=236 total_us=759\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 193,
+      "ready_us": 67,
+      "park_us": 208,
+      "resume_us": 45,
+      "exit_after_resume_us": 236,
+      "total_us": 759
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "fifo",
+    "repeat": 17,
+    "args": [],
+    "elapsed_ms": 92.554349,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.341 ms\nSTAGE early_wakeup 84.178 ms\nSTAGE duplicate_dispatch 1.315 ms\nSTAGE cancel_after_migration 1.543 ms\n2026-09-15 03:25:16\t1085168\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.543
+  },
+  {
+    "test": "check_cancel",
+    "mode": "fifo",
+    "repeat": 18,
+    "args": [],
+    "elapsed_ms": 1.9847140000001673,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=200 ready_us=68 park_us=208 resume_us=22 exit_after_resume_us=50 total_us=557\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 200,
+      "ready_us": 68,
+      "park_us": 208,
+      "resume_us": 22,
+      "exit_after_resume_us": 50,
+      "total_us": 557
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "fifo",
+    "repeat": 18,
+    "args": [],
+    "elapsed_ms": 91.73938100000032,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.736 ms\nSTAGE early_wakeup 82.705 ms\nSTAGE duplicate_dispatch 1.205 ms\nSTAGE cancel_after_migration 1.396 ms\n2026-09-15 03:25:16\t1085186\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.396
+  },
+  {
+    "test": "check_cancel",
+    "mode": "fifo",
+    "repeat": 19,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.049420000000282,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=195 ready_us=69 park_us=207 resume_us=39 exit_after_resume_us=193 total_us=713\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 195,
+      "ready_us": 69,
+      "park_us": 207,
+      "resume_us": 39,
+      "exit_after_resume_us": 193,
+      "total_us": 713
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "fifo",
+    "repeat": 19,
+    "args": [],
+    "elapsed_ms": 91.5803879999994,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.436 ms\nSTAGE early_wakeup 83.497 ms\nSTAGE duplicate_dispatch 1.252 ms\nSTAGE cancel_after_migration 1.462 ms\n2026-09-15 03:25:17\t1085204\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.462
+  },
+  {
+    "test": "check_cancel",
+    "mode": "fifo",
+    "repeat": 20,
+    "args": [],
+    "elapsed_ms": 1.892800000000534,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=190 ready_us=69 park_us=212 resume_us=35 exit_after_resume_us=57 total_us=573\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 190,
+      "ready_us": 69,
+      "park_us": 212,
+      "resume_us": 35,
+      "exit_after_resume_us": 57,
+      "total_us": 573
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "fifo",
+    "repeat": 20,
+    "args": [],
+    "elapsed_ms": 92.51018700000077,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 4.018 ms\nSTAGE early_wakeup 83.289 ms\nSTAGE duplicate_dispatch 1.243 ms\nSTAGE cancel_after_migration 1.412 ms\n2026-09-15 03:25:17\t1085222\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.412
+  },
+  {
+    "test": "check_cancel",
+    "mode": "fifo",
+    "repeat": 21,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.0880850000003193,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=189 ready_us=68 park_us=199 resume_us=112 exit_after_resume_us=166 total_us=746\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 189,
+      "ready_us": 68,
+      "park_us": 199,
+      "resume_us": 112,
+      "exit_after_resume_us": 166,
+      "total_us": 746
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "fifo",
+    "repeat": 21,
+    "args": [],
+    "elapsed_ms": 91.95066599999973,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.632 ms\nSTAGE early_wakeup 83.061 ms\nSTAGE duplicate_dispatch 1.269 ms\nSTAGE cancel_after_migration 1.443 ms\n2026-09-15 03:25:17\t1085240\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.443
+  },
+  {
+    "test": "check_cancel",
+    "mode": "fifo",
+    "repeat": 22,
+    "args": [],
+    "elapsed_ms": 1.808469999999943,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=199 ready_us=67 park_us=123 resume_us=32 exit_after_resume_us=57 total_us=496\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 199,
+      "ready_us": 67,
+      "park_us": 123,
+      "resume_us": 32,
+      "exit_after_resume_us": 57,
+      "total_us": 496
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "fifo",
+    "repeat": 22,
+    "args": [],
+    "elapsed_ms": 91.4380200000005,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.054 ms\nSTAGE early_wakeup 83.243 ms\nSTAGE duplicate_dispatch 1.209 ms\nSTAGE cancel_after_migration 1.431 ms\n2026-09-15 03:25:17\t1085258\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.431
+  },
+  {
+    "test": "check_cancel",
+    "mode": "fifo",
+    "repeat": 23,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.1598739999999452,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=203 ready_us=68 park_us=206 resume_us=46 exit_after_resume_us=249 total_us=783\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 203,
+      "ready_us": 68,
+      "park_us": 206,
+      "resume_us": 46,
+      "exit_after_resume_us": 249,
+      "total_us": 783
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "fifo",
+    "repeat": 23,
+    "args": [],
+    "elapsed_ms": 92.82179899999937,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 4.439 ms\nSTAGE early_wakeup 82.919 ms\nSTAGE duplicate_dispatch 1.366 ms\nSTAGE cancel_after_migration 1.551 ms\n2026-09-15 03:25:17\t1085276\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.551
+  },
+  {
+    "test": "check_cancel",
+    "mode": "fifo",
+    "repeat": 24,
+    "args": [],
+    "elapsed_ms": 1.9312150000005204,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=234 ready_us=73 park_us=206 resume_us=27 exit_after_resume_us=69 total_us=622\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 234,
+      "ready_us": 73,
+      "park_us": 206,
+      "resume_us": 27,
+      "exit_after_resume_us": 69,
+      "total_us": 622
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "fifo",
+    "repeat": 24,
+    "args": [],
+    "elapsed_ms": 101.31346400000075,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 6.171 ms\nSTAGE early_wakeup 88.024 ms\nSTAGE duplicate_dispatch 2.672 ms\nSTAGE cancel_after_migration 1.595 ms\n2026-09-15 03:25:17\t1085294\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.595
+  },
+  {
+    "test": "check_cancel",
+    "mode": "fifo",
+    "repeat": 25,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 3.6801049999994575,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=283 ready_us=43 park_us=204 resume_us=25 exit_after_resume_us=259 total_us=828\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 283,
+      "ready_us": 43,
+      "park_us": 204,
+      "resume_us": 25,
+      "exit_after_resume_us": 259,
+      "total_us": 828
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "fifo",
+    "repeat": 25,
+    "args": [],
+    "elapsed_ms": 93.96104500000001,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.219 ms\nSTAGE early_wakeup 84.791 ms\nSTAGE duplicate_dispatch 1.500 ms\nSTAGE cancel_after_migration 1.624 ms\n2026-09-15 03:25:17\t1085312\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.624
+  },
+  {
+    "test": "check_cancel",
+    "mode": "fifo",
+    "repeat": 26,
+    "args": [],
+    "elapsed_ms": 2.44677799999954,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=340 ready_us=65 park_us=210 resume_us=30 exit_after_resume_us=66 total_us=728\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 340,
+      "ready_us": 65,
+      "park_us": 210,
+      "resume_us": 30,
+      "exit_after_resume_us": 66,
+      "total_us": 728
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "fifo",
+    "repeat": 26,
+    "args": [],
+    "elapsed_ms": 94.07274999999936,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 5.099 ms\nSTAGE early_wakeup 83.987 ms\nSTAGE duplicate_dispatch 1.443 ms\nSTAGE cancel_after_migration 1.500 ms\n2026-09-15 03:25:17\t1085330\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.5
+  },
+  {
+    "test": "check_cancel",
+    "mode": "fifo",
+    "repeat": 27,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.3112829999990936,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=280 ready_us=74 park_us=207 resume_us=46 exit_after_resume_us=229 total_us=845\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 280,
+      "ready_us": 74,
+      "park_us": 207,
+      "resume_us": 46,
+      "exit_after_resume_us": 229,
+      "total_us": 845
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "fifo",
+    "repeat": 27,
+    "args": [],
+    "elapsed_ms": 92.58414100000118,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 2.865 ms\nSTAGE early_wakeup 84.756 ms\nSTAGE duplicate_dispatch 1.365 ms\nSTAGE cancel_after_migration 1.489 ms\n2026-09-15 03:25:17\t1085348\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.489
+  },
+  {
+    "test": "check_cancel",
+    "mode": "fifo",
+    "repeat": 28,
+    "args": [],
+    "elapsed_ms": 2.0951679999998305,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=264 ready_us=66 park_us=209 resume_us=34 exit_after_resume_us=61 total_us=647\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 264,
+      "ready_us": 66,
+      "park_us": 209,
+      "resume_us": 34,
+      "exit_after_resume_us": 61,
+      "total_us": 647
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "fifo",
+    "repeat": 28,
+    "args": [],
+    "elapsed_ms": 95.2946179999999,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 5.219 ms\nSTAGE early_wakeup 85.309 ms\nSTAGE duplicate_dispatch 1.454 ms\nSTAGE cancel_after_migration 1.526 ms\n2026-09-15 03:25:17\t1085366\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.526
+  },
+  {
+    "test": "check_cancel",
+    "mode": "fifo",
+    "repeat": 29,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.7596819999998843,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=269 ready_us=57 park_us=203 resume_us=54 exit_after_resume_us=224 total_us=817\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 269,
+      "ready_us": 57,
+      "park_us": 203,
+      "resume_us": 54,
+      "exit_after_resume_us": 224,
+      "total_us": 817
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "fifo",
+    "repeat": 29,
+    "args": [],
+    "elapsed_ms": 94.19528600000012,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.626 ms\nSTAGE early_wakeup 85.469 ms\nSTAGE duplicate_dispatch 1.638 ms\nSTAGE cancel_after_migration 1.426 ms\n2026-09-15 03:25:17\t1085384\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.426
+  },
+  {
+    "test": "check_wakeup",
+    "mode": "steal_lifo",
+    "repeat": 0,
+    "args": [],
+    "elapsed_ms": 19.786261000001105,
+    "status": 0,
+    "signal": null,
+    "stdout": "WAKEUP PASS rounds=40 max_ready_ms=0.295\n",
+    "stderr": ""
+  },
+  {
+    "test": "test_scheduler_basic",
+    "mode": "steal_lifo",
+    "repeat": 0,
+    "args": [],
+    "elapsed_ms": 1516.197983,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 03:25:18\t1085519\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:91\t=== test_scheduler_basic start ===\n2026-09-15 03:25:19\t1085519\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:96\tALL PASS: 7 checks\n",
+    "stderr": ""
+  },
+  {
+    "test": "test_iomanager_cancel",
+    "mode": "steal_lifo",
+    "repeat": 0,
+    "args": [],
+    "elapsed_ms": 1412.603939999999,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 03:25:19\t1085911\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_iomanager_cancel.cpp:166\t=== test_iomanager_cancel start ===\n2026-09-15 03:25:20\t1085911\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_iomanager_cancel.cpp:170\tALL PASS: 17 checks\n",
+    "stderr": ""
+  },
+  {
+    "test": "test_timer",
+    "mode": "steal_lifo",
+    "repeat": 0,
+    "args": [],
+    "elapsed_ms": 2182.031664,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 03:25:20\t1085997\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_timer.cpp:153\t=== test_timer start ===\n2026-09-15 03:25:23\t1085997\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_timer.cpp:161\tALL PASS: 13 checks\n",
+    "stderr": ""
+  },
+  {
+    "test": "test_fiber_sync",
+    "mode": "steal_lifo",
+    "repeat": 0,
+    "args": [],
+    "elapsed_ms": 169.2731410000015,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 03:25:23\t1086290\ttask-test_0\t11\t[ERROR]\t[root]\t/home/bronx/remote/bx_main/build-bx-scheduler-fair/runtime/steal_lifo/bronx/core/include/task_queue.h:79\ttask queue task failed: expected\n2026-09-15 03:25:23\t1086285\tscope-stop-test\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_sync.cpp:65\tALL PASS: 37 checks\n",
+    "stderr": ""
+  },
+  {
+    "test": "test_fiber_errno",
+    "mode": "steal_lifo",
+    "repeat": 0,
+    "args": [],
+    "elapsed_ms": 228.8832999999995,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 03:25:23\t1086294\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:145\terrno isolation: 512 forced migrations\n2026-09-15 03:25:23\t1086294\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\trecv timeout: workers=1086296,1086297,1086296 result=-1 errno=110 fiber_errno=110 after_yield=110\n2026-09-15 03:25:23\t1086294\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tread timeout: workers=1086296,1086297,1086296 result=-1 errno=110 fiber_errno=110 after_yield=110\n2026-09-15 03:25:23\t1086294\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tforeign abortEvent: workers=1086296,1086297,1086296 result=-1 errno=125 fiber_errno=125 after_yield=125\n2026-09-15 03:25:23\t1086294\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tforeign close: workers=1086296,1086297,1086296 result=-1 errno=125 fiber_errno=125 after_yield=125\n2026-09-15 03:25:23\t1086294\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\trecv EFAULT after readiness: workers=1086296,1086297,1086296 result=-1 errno=14 fiber_errno=14 after_yield=14\n2026-09-15 03:25:23\t1086294\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tunmanaged bad fd: workers=1086296,1086296,1086297 result=-1 errno=9 fiber_errno=9 after_yield=9\n2026-09-15 03:25:23\t1086294\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tuser nonblocking recv: workers=1086296,1086296,1086297 result=-1 errno=11 fiber_errno=11 after_yield=11\n2026-09-15 03:25:23\t1086294\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tarmEvent invalid fd: workers=1086296,1086296,1086297 result=-1 errno=9 fiber_errno=9 after_yield=9\n2026-09-15 03:25:23\t1086296\t_0\t23\t[ERROR]\t[system]\t/home/bronx/remote/bx_main/build-bx-scheduler-fair/runtime/steal_lifo/bronx/core/src/reactor.cpp:144\tepoll_ctl(5, 1, 8, 2147483649):-1 (1) (Operation not permitted) fd_ctx->events=0\n2026-09-15 03:25:23\t1086294\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tarmEvent epoll failure: workers=1086296,1086296,1086297 result=-1 errno=1 fiber_errno=1 after_yield=1\n2026-09-15 03:25:23\t1086294\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tconnect immediate EINVAL: workers=1086296,1086296,1086297 result=-1 errno=22 fiber_errno=22 after_yield=22\n2026-09-15 03:25:23\t1086294\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tconnect SO_ERROR refusal: workers=1086296,1086297,1086296 result=-1 errno=111 fiber_errno=111 after_yield=111\n2026-09-15 03:25:23\t1086294\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tconnect timeout: workers=1086296,1086297,1086296 result=-1 errno=110 fiber_errno=110 after_yield=110\n2026-09-15 03:25:23\t1086294\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tconnect cancellation: workers=1086296,1086297,1086296 result=-1 errno=125 fiber_errno=125 after_yield=125\n2026-09-15 03:25:23\t1086297\t_1\t32\t[ERROR]\t[system]\t/home/bronx/remote/bx_main/build-bx-scheduler-fair/runtime/steal_lifo/bronx/net/src/net_socket.cpp:321\tsock=9 connect(127.0.0.1:58111) error errno=111 errstr=Connection refused\n2026-09-15 03:25:23\t1086294\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tBxSocket connect refusal: workers=1086296,1086297,1086296 result=-1 errno=111 fiber_errno=111 after_yield=111\n2026-09-15 03:25:23\t1086297\t_1\t34\t[ERROR]\t[system]\t/home/bronx/remote/bx_main/build-bx-scheduler-fair/runtime/steal_lifo/bronx/net/src/net_socket.cpp:339\tsock=9 connect(127.0.0.1:44487) timeout=1000 error errno=111 errstr=Connection refused\n2026-09-15 03:25:23\t1086294\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tBxSocket timed connect refusal: workers=1086296,1086297,1086296 result=-1 errno=111 fiber_errno=111 after_yield=111\n2026-09-15 03:25:23\t1086294\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tBxSocketStream timeout: workers=1086296,1086297,1086296 result=-1 errno=110 fiber_errno=110 after_yield=110\n2026-09-15 03:25:23\t1086294\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tBxSocketStream disconnected: workers=1086296,1086296,1086297 result=-1 errno=107 fiber_errno=107 after_yield=107\n2026-09-15 03:25:23\t1086294\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tBxSocket accept cancellation: workers=1086296,1086297,1086296 result=-1 errno=125 fiber_errno=125 after_yield=125\n2026-09-15 03:25:23\t1086294\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tBxTcpServer accept loop cancellation: workers=1086296,1086297,1086296 result=-1 errno=125 fiber_errno=125 after_yield=125\n2026-09-15 03:25:23\t1086294\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:354\ttimeout publication: 1024 real recv timeouts, 737 observed migrations\n2026-09-15 03:25:23\t1086294\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:371\tALL PASS: 1317 checks\n",
+    "stderr": ""
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal_lifo",
+    "repeat": 0,
+    "args": [],
+    "elapsed_ms": 3.3089949999994133,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=363 ready_us=77 park_us=222 resume_us=33 exit_after_resume_us=60 total_us=771\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 363,
+      "ready_us": 77,
+      "park_us": 222,
+      "resume_us": 33,
+      "exit_after_resume_us": 60,
+      "total_us": 771
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal_lifo",
+    "repeat": 0,
+    "args": [],
+    "elapsed_ms": 44.82923899999878,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 4.449 ms\nSTAGE early_wakeup 34.474 ms\nSTAGE duplicate_dispatch 1.055 ms\nSTAGE cancel_after_migration 1.555 ms\n2026-09-15 03:25:23\t1086382\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.555
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal_lifo",
+    "repeat": 1,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.1303330000009737,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=212 ready_us=47 park_us=207 resume_us=39 exit_after_resume_us=210 total_us=726\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 212,
+      "ready_us": 47,
+      "park_us": 207,
+      "resume_us": 39,
+      "exit_after_resume_us": 210,
+      "total_us": 726
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal_lifo",
+    "repeat": 1,
+    "args": [],
+    "elapsed_ms": 40.32245700000021,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 2.969 ms\nSTAGE early_wakeup 32.544 ms\nSTAGE duplicate_dispatch 1.083 ms\nSTAGE cancel_after_migration 1.509 ms\n2026-09-15 03:25:23\t1086400\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.509
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal_lifo",
+    "repeat": 2,
+    "args": [],
+    "elapsed_ms": 1.9757140000001527,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=202 ready_us=47 park_us=207 resume_us=62 exit_after_resume_us=103 total_us=631\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 202,
+      "ready_us": 47,
+      "park_us": 207,
+      "resume_us": 62,
+      "exit_after_resume_us": 103,
+      "total_us": 631
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal_lifo",
+    "repeat": 2,
+    "args": [],
+    "elapsed_ms": 40.18113000000085,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.073 ms\nSTAGE early_wakeup 32.838 ms\nSTAGE duplicate_dispatch 1.110 ms\nSTAGE cancel_after_migration 1.610 ms\n2026-09-15 03:25:23\t1086418\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.61
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal_lifo",
+    "repeat": 3,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.1442909999987023,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=220 ready_us=47 park_us=206 resume_us=38 exit_after_resume_us=229 total_us=751\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 220,
+      "ready_us": 47,
+      "park_us": 206,
+      "resume_us": 38,
+      "exit_after_resume_us": 229,
+      "total_us": 751
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal_lifo",
+    "repeat": 3,
+    "args": [],
+    "elapsed_ms": 41.105469000000085,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.072 ms\nSTAGE early_wakeup 32.870 ms\nSTAGE duplicate_dispatch 1.080 ms\nSTAGE cancel_after_migration 1.439 ms\n2026-09-15 03:25:23\t1086436\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.439
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal_lifo",
+    "repeat": 4,
+    "args": [],
+    "elapsed_ms": 2.0046299999994517,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=205 ready_us=132 park_us=210 resume_us=24 exit_after_resume_us=38 total_us=619\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 205,
+      "ready_us": 132,
+      "park_us": 210,
+      "resume_us": 24,
+      "exit_after_resume_us": 38,
+      "total_us": 619
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal_lifo",
+    "repeat": 4,
+    "args": [],
+    "elapsed_ms": 40.162381000000096,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.001 ms\nSTAGE early_wakeup 32.468 ms\nSTAGE duplicate_dispatch 0.968 ms\nSTAGE cancel_after_migration 1.460 ms\n2026-09-15 03:25:23\t1086454\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.46
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal_lifo",
+    "repeat": 5,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.0931259999997565,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=204 ready_us=77 park_us=214 resume_us=23 exit_after_resume_us=311 total_us=841\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 204,
+      "ready_us": 77,
+      "park_us": 214,
+      "resume_us": 23,
+      "exit_after_resume_us": 311,
+      "total_us": 841
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal_lifo",
+    "repeat": 5,
+    "args": [],
+    "elapsed_ms": 39.09084000000075,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 2.907 ms\nSTAGE early_wakeup 32.319 ms\nSTAGE duplicate_dispatch 1.003 ms\nSTAGE cancel_after_migration 1.361 ms\n2026-09-15 03:25:23\t1086472\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.361
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal_lifo",
+    "repeat": 6,
+    "args": [],
+    "elapsed_ms": 1.8403440000001865,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=200 ready_us=46 park_us=208 resume_us=41 exit_after_resume_us=40 total_us=545\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 200,
+      "ready_us": 46,
+      "park_us": 208,
+      "resume_us": 41,
+      "exit_after_resume_us": 40,
+      "total_us": 545
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal_lifo",
+    "repeat": 6,
+    "args": [],
+    "elapsed_ms": 52.935419999999795,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 6.143 ms\nSTAGE early_wakeup 41.270 ms\nSTAGE duplicate_dispatch 1.147 ms\nSTAGE cancel_after_migration 1.488 ms\n2026-09-15 03:25:23\t1086491\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.488
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal_lifo",
+    "repeat": 7,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.2663270000011835,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=210 ready_us=47 park_us=209 resume_us=39 exit_after_resume_us=227 total_us=786\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 210,
+      "ready_us": 47,
+      "park_us": 209,
+      "resume_us": 39,
+      "exit_after_resume_us": 227,
+      "total_us": 786
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal_lifo",
+    "repeat": 7,
+    "args": [],
+    "elapsed_ms": 41.49120299999959,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.542 ms\nSTAGE early_wakeup 32.961 ms\nSTAGE duplicate_dispatch 1.136 ms\nSTAGE cancel_after_migration 1.490 ms\n2026-09-15 03:25:23\t1086509\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.49
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal_lifo",
+    "repeat": 8,
+    "args": [],
+    "elapsed_ms": 1.9980049999994662,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=206 ready_us=48 park_us=206 resume_us=22 exit_after_resume_us=41 total_us=534\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 206,
+      "ready_us": 48,
+      "park_us": 206,
+      "resume_us": 22,
+      "exit_after_resume_us": 41,
+      "total_us": 534
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal_lifo",
+    "repeat": 8,
+    "args": [],
+    "elapsed_ms": 41.20933899999909,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.139 ms\nSTAGE early_wakeup 32.863 ms\nSTAGE duplicate_dispatch 1.331 ms\nSTAGE cancel_after_migration 1.384 ms\n2026-09-15 03:25:23\t1086527\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.384
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal_lifo",
+    "repeat": 9,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.159706999998889,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=235 ready_us=49 park_us=206 resume_us=38 exit_after_resume_us=221 total_us=758\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 235,
+      "ready_us": 49,
+      "park_us": 206,
+      "resume_us": 38,
+      "exit_after_resume_us": 221,
+      "total_us": 758
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal_lifo",
+    "repeat": 9,
+    "args": [],
+    "elapsed_ms": 40.98034799999914,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.009 ms\nSTAGE early_wakeup 33.117 ms\nSTAGE duplicate_dispatch 0.966 ms\nSTAGE cancel_after_migration 1.426 ms\n2026-09-15 03:25:23\t1086545\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.426
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal_lifo",
+    "repeat": 10,
+    "args": [],
+    "elapsed_ms": 2.019129000000248,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=232 ready_us=65 park_us=177 resume_us=48 exit_after_resume_us=43 total_us=573\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 232,
+      "ready_us": 65,
+      "park_us": 177,
+      "resume_us": 48,
+      "exit_after_resume_us": 43,
+      "total_us": 573
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal_lifo",
+    "repeat": 10,
+    "args": [],
+    "elapsed_ms": 41.399749000000156,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.032 ms\nSTAGE early_wakeup 32.850 ms\nSTAGE duplicate_dispatch 0.968 ms\nSTAGE cancel_after_migration 1.350 ms\n2026-09-15 03:25:24\t1086563\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.35
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal_lifo",
+    "repeat": 11,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.0367949999999837,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=192 ready_us=53 park_us=211 resume_us=32 exit_after_resume_us=210 total_us=708\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 192,
+      "ready_us": 53,
+      "park_us": 211,
+      "resume_us": 32,
+      "exit_after_resume_us": 210,
+      "total_us": 708
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal_lifo",
+    "repeat": 11,
+    "args": [],
+    "elapsed_ms": 40.308751000000484,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 2.990 ms\nSTAGE early_wakeup 32.678 ms\nSTAGE duplicate_dispatch 0.957 ms\nSTAGE cancel_after_migration 1.439 ms\n2026-09-15 03:25:24\t1086581\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.439
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal_lifo",
+    "repeat": 12,
+    "args": [],
+    "elapsed_ms": 1.8919669999995676,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=193 ready_us=73 park_us=207 resume_us=38 exit_after_resume_us=47 total_us=568\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 193,
+      "ready_us": 73,
+      "park_us": 207,
+      "resume_us": 38,
+      "exit_after_resume_us": 47,
+      "total_us": 568
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal_lifo",
+    "repeat": 12,
+    "args": [],
+    "elapsed_ms": 41.5358269999997,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.012 ms\nSTAGE early_wakeup 33.619 ms\nSTAGE duplicate_dispatch 0.975 ms\nSTAGE cancel_after_migration 1.340 ms\n2026-09-15 03:25:24\t1086599\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.34
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal_lifo",
+    "repeat": 13,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.2365369999988616,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=207 ready_us=80 park_us=225 resume_us=16 exit_after_resume_us=223 total_us=762\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 207,
+      "ready_us": 80,
+      "park_us": 225,
+      "resume_us": 16,
+      "exit_after_resume_us": 223,
+      "total_us": 762
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal_lifo",
+    "repeat": 13,
+    "args": [],
+    "elapsed_ms": 39.274208000000726,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 2.879 ms\nSTAGE early_wakeup 32.317 ms\nSTAGE duplicate_dispatch 1.021 ms\nSTAGE cancel_after_migration 1.370 ms\n2026-09-15 03:25:24\t1086617\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.37
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal_lifo",
+    "repeat": 14,
+    "args": [],
+    "elapsed_ms": 1.8161779999991268,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=198 ready_us=51 park_us=207 resume_us=39 exit_after_resume_us=41 total_us=546\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 198,
+      "ready_us": 51,
+      "park_us": 207,
+      "resume_us": 39,
+      "exit_after_resume_us": 41,
+      "total_us": 546
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal_lifo",
+    "repeat": 14,
+    "args": [],
+    "elapsed_ms": 42.76465400000052,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.890 ms\nSTAGE early_wakeup 35.024 ms\nSTAGE duplicate_dispatch 1.475 ms\nSTAGE cancel_after_migration 0.181 ms\n2026-09-15 03:25:24\t1086635\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 0.181
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal_lifo",
+    "repeat": 15,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.745892000000822,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=470 ready_us=30 park_us=173 resume_us=8 exit_after_resume_us=86 total_us=775\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 470,
+      "ready_us": 30,
+      "park_us": 173,
+      "resume_us": 8,
+      "exit_after_resume_us": 86,
+      "total_us": 775
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal_lifo",
+    "repeat": 15,
+    "args": [],
+    "elapsed_ms": 44.941735000000335,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 6.448 ms\nSTAGE early_wakeup 32.788 ms\nSTAGE duplicate_dispatch 0.972 ms\nSTAGE cancel_after_migration 1.378 ms\n2026-09-15 03:25:24\t1086706\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.378
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal_lifo",
+    "repeat": 16,
+    "args": [],
+    "elapsed_ms": 2.0485029999999824,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=206 ready_us=58 park_us=210 resume_us=23 exit_after_resume_us=46 total_us=554\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 206,
+      "ready_us": 58,
+      "park_us": 210,
+      "resume_us": 23,
+      "exit_after_resume_us": 46,
+      "total_us": 554
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal_lifo",
+    "repeat": 16,
+    "args": [],
+    "elapsed_ms": 50.582806000000346,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 12.944 ms\nSTAGE early_wakeup 32.586 ms\nSTAGE duplicate_dispatch 0.962 ms\nSTAGE cancel_after_migration 1.678 ms\n2026-09-15 03:25:24\t1086724\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.678
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal_lifo",
+    "repeat": 17,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.329367000000275,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=256 ready_us=77 park_us=208 resume_us=54 exit_after_resume_us=182 total_us=787\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 256,
+      "ready_us": 77,
+      "park_us": 208,
+      "resume_us": 54,
+      "exit_after_resume_us": 182,
+      "total_us": 787
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal_lifo",
+    "repeat": 17,
+    "args": [],
+    "elapsed_ms": 46.02094300000135,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 7.872 ms\nSTAGE early_wakeup 33.265 ms\nSTAGE duplicate_dispatch 0.976 ms\nSTAGE cancel_after_migration 1.391 ms\n2026-09-15 03:25:24\t1086742\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.391
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal_lifo",
+    "repeat": 18,
+    "args": [],
+    "elapsed_ms": 1.9431320000003325,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=202 ready_us=59 park_us=212 resume_us=40 exit_after_resume_us=41 total_us=564\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 202,
+      "ready_us": 59,
+      "park_us": 212,
+      "resume_us": 40,
+      "exit_after_resume_us": 41,
+      "total_us": 564
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal_lifo",
+    "repeat": 18,
+    "args": [],
+    "elapsed_ms": 43.6203289999994,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.818 ms\nSTAGE early_wakeup 34.193 ms\nSTAGE duplicate_dispatch 1.231 ms\nSTAGE cancel_after_migration 2.254 ms\n2026-09-15 03:25:24\t1086760\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 2.254
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal_lifo",
+    "repeat": 19,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.3727400000007037,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=220 ready_us=47 park_us=198 resume_us=46 exit_after_resume_us=227 total_us=748\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 220,
+      "ready_us": 47,
+      "park_us": 198,
+      "resume_us": 46,
+      "exit_after_resume_us": 227,
+      "total_us": 748
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal_lifo",
+    "repeat": 19,
+    "args": [],
+    "elapsed_ms": 39.67031700000007,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 2.949 ms\nSTAGE early_wakeup 32.429 ms\nSTAGE duplicate_dispatch 1.016 ms\nSTAGE cancel_after_migration 1.361 ms\n2026-09-15 03:25:24\t1086813\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.361
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal_lifo",
+    "repeat": 20,
+    "args": [],
+    "elapsed_ms": 2.008254999998826,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=275 ready_us=66 park_us=208 resume_us=41 exit_after_resume_us=52 total_us=653\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 275,
+      "ready_us": 66,
+      "park_us": 208,
+      "resume_us": 41,
+      "exit_after_resume_us": 52,
+      "total_us": 653
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal_lifo",
+    "repeat": 20,
+    "args": [],
+    "elapsed_ms": 40.48316100000011,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 2.957 ms\nSTAGE early_wakeup 32.822 ms\nSTAGE duplicate_dispatch 0.939 ms\nSTAGE cancel_after_migration 1.470 ms\n2026-09-15 03:25:24\t1086831\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.47
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal_lifo",
+    "repeat": 21,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 1.993796000000657,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=233 ready_us=51 park_us=210 resume_us=23 exit_after_resume_us=234 total_us=760\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 233,
+      "ready_us": 51,
+      "park_us": 210,
+      "resume_us": 23,
+      "exit_after_resume_us": 234,
+      "total_us": 760
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal_lifo",
+    "repeat": 21,
+    "args": [],
+    "elapsed_ms": 40.971974999998565,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.058 ms\nSTAGE early_wakeup 33.165 ms\nSTAGE duplicate_dispatch 1.027 ms\nSTAGE cancel_after_migration 1.418 ms\n2026-09-15 03:25:24\t1086849\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.418
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal_lifo",
+    "repeat": 22,
+    "args": [],
+    "elapsed_ms": 1.8949680000005173,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=201 ready_us=58 park_us=207 resume_us=23 exit_after_resume_us=39 total_us=538\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 201,
+      "ready_us": 58,
+      "park_us": 207,
+      "resume_us": 23,
+      "exit_after_resume_us": 39,
+      "total_us": 538
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal_lifo",
+    "repeat": 22,
+    "args": [],
+    "elapsed_ms": 39.692816999999195,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 2.927 ms\nSTAGE early_wakeup 32.495 ms\nSTAGE duplicate_dispatch 0.934 ms\nSTAGE cancel_after_migration 1.530 ms\n2026-09-15 03:25:24\t1086867\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.53
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal_lifo",
+    "repeat": 23,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.0304620000006253,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=197 ready_us=58 park_us=208 resume_us=41 exit_after_resume_us=220 total_us=736\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 197,
+      "ready_us": 58,
+      "park_us": 208,
+      "resume_us": 41,
+      "exit_after_resume_us": 220,
+      "total_us": 736
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal_lifo",
+    "repeat": 23,
+    "args": [],
+    "elapsed_ms": 48.110069000000294,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.266 ms\nSTAGE early_wakeup 36.297 ms\nSTAGE duplicate_dispatch 3.062 ms\nSTAGE cancel_after_migration 3.194 ms\n2026-09-15 03:25:24\t1086885\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 3.194
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal_lifo",
+    "repeat": 24,
+    "args": [],
+    "elapsed_ms": 1.958714999998847,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=187 ready_us=18 park_us=29 resume_us=4 exit_after_resume_us=78 total_us=326\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 187,
+      "ready_us": 18,
+      "park_us": 29,
+      "resume_us": 4,
+      "exit_after_resume_us": 78,
+      "total_us": 326
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal_lifo",
+    "repeat": 24,
+    "args": [],
+    "elapsed_ms": 50.81454599999961,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 4.834 ms\nSTAGE early_wakeup 41.475 ms\nSTAGE duplicate_dispatch 1.047 ms\nSTAGE cancel_after_migration 1.479 ms\n2026-09-15 03:25:24\t1086959\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.479
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal_lifo",
+    "repeat": 25,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.1092920000010054,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=211 ready_us=47 park_us=218 resume_us=19 exit_after_resume_us=242 total_us=747\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 211,
+      "ready_us": 47,
+      "park_us": 218,
+      "resume_us": 19,
+      "exit_after_resume_us": 242,
+      "total_us": 747
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal_lifo",
+    "repeat": 25,
+    "args": [],
+    "elapsed_ms": 40.14563199999975,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.032 ms\nSTAGE early_wakeup 32.597 ms\nSTAGE duplicate_dispatch 1.033 ms\nSTAGE cancel_after_migration 1.565 ms\n2026-09-15 03:25:24\t1087003\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.565
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal_lifo",
+    "repeat": 26,
+    "args": [],
+    "elapsed_ms": 1.8441359999997076,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=197 ready_us=60 park_us=209 resume_us=40 exit_after_resume_us=40 total_us=556\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 197,
+      "ready_us": 60,
+      "park_us": 209,
+      "resume_us": 40,
+      "exit_after_resume_us": 40,
+      "total_us": 556
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal_lifo",
+    "repeat": 26,
+    "args": [],
+    "elapsed_ms": 41.07676199999878,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.086 ms\nSTAGE early_wakeup 33.291 ms\nSTAGE duplicate_dispatch 0.956 ms\nSTAGE cancel_after_migration 1.449 ms\n2026-09-15 03:25:24\t1087021\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.449
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal_lifo",
+    "repeat": 27,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.2693269999999757,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=211 ready_us=57 park_us=209 resume_us=39 exit_after_resume_us=225 total_us=751\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 211,
+      "ready_us": 57,
+      "park_us": 209,
+      "resume_us": 39,
+      "exit_after_resume_us": 225,
+      "total_us": 751
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal_lifo",
+    "repeat": 27,
+    "args": [],
+    "elapsed_ms": 41.44754000000103,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.044 ms\nSTAGE early_wakeup 34.353 ms\nSTAGE duplicate_dispatch 1.020 ms\nSTAGE cancel_after_migration 1.359 ms\n2026-09-15 03:25:24\t1087039\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.359
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal_lifo",
+    "repeat": 28,
+    "args": [],
+    "elapsed_ms": 2.076251999998931,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=181 ready_us=45 park_us=203 resume_us=12 exit_after_resume_us=30 total_us=481\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 181,
+      "ready_us": 45,
+      "park_us": 203,
+      "resume_us": 12,
+      "exit_after_resume_us": 30,
+      "total_us": 481
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal_lifo",
+    "repeat": 28,
+    "args": [],
+    "elapsed_ms": 41.22650600000088,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.445 ms\nSTAGE early_wakeup 32.520 ms\nSTAGE duplicate_dispatch 1.183 ms\nSTAGE cancel_after_migration 1.531 ms\n2026-09-15 03:25:24\t1087076\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.531
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal_lifo",
+    "repeat": 29,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.133916999999201,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=207 ready_us=64 park_us=204 resume_us=39 exit_after_resume_us=244 total_us=768\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 207,
+      "ready_us": 64,
+      "park_us": 204,
+      "resume_us": 39,
+      "exit_after_resume_us": 244,
+      "total_us": 768
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal_lifo",
+    "repeat": 29,
+    "args": [],
+    "elapsed_ms": 44.686329000000114,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 5.007 ms\nSTAGE early_wakeup 35.388 ms\nSTAGE duplicate_dispatch 1.003 ms\nSTAGE cancel_after_migration 1.484 ms\n2026-09-15 03:25:24\t1087094\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.484
+  },
+  {
+    "test": "check_wakeup",
+    "mode": "steal",
+    "repeat": 0,
+    "args": [],
+    "elapsed_ms": 17.842507999999725,
+    "status": 0,
+    "signal": null,
+    "stdout": "WAKEUP PASS rounds=40 max_ready_ms=0.209\n",
+    "stderr": ""
+  },
+  {
+    "test": "check_fairness",
+    "mode": "steal",
+    "repeat": 0,
+    "args": [],
+    "elapsed_ms": 6.999890999999479,
+    "status": 0,
+    "signal": null,
+    "stdout": "FAIRNESS observers=128 hot_rounds=8192 max_start_step=0 max_start_us=60.373\n",
+    "stderr": ""
+  },
+  {
+    "test": "test_scheduler_basic",
+    "mode": "steal",
+    "repeat": 0,
+    "args": [],
+    "elapsed_ms": 1517.2104319999999,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 03:25:24\t1087272\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:91\t=== test_scheduler_basic start ===\n2026-09-15 03:25:26\t1087272\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_scheduler_basic.cpp:96\tALL PASS: 7 checks\n",
+    "stderr": ""
+  },
+  {
+    "test": "test_iomanager_cancel",
+    "mode": "steal",
+    "repeat": 0,
+    "args": [],
+    "elapsed_ms": 1418.8216270000012,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 03:25:26\t1087400\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_iomanager_cancel.cpp:166\t=== test_iomanager_cancel start ===\n2026-09-15 03:25:27\t1087400\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_iomanager_cancel.cpp:170\tALL PASS: 17 checks\n",
+    "stderr": ""
+  },
+  {
+    "test": "test_timer",
+    "mode": "steal",
+    "repeat": 0,
+    "args": [],
+    "elapsed_ms": 2180.296448000001,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 03:25:27\t1087596\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_timer.cpp:153\t=== test_timer start ===\n2026-09-15 03:25:30\t1087596\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_timer.cpp:161\tALL PASS: 13 checks\n",
+    "stderr": ""
+  },
+  {
+    "test": "test_fiber_sync",
+    "mode": "steal",
+    "repeat": 0,
+    "args": [],
+    "elapsed_ms": 163.96025200000076,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 03:25:30\t1087810\ttask-test_1\t12\t[ERROR]\t[root]\t/home/bronx/remote/bx_main/build-bx-scheduler-fair/runtime/steal/bronx/core/include/task_queue.h:79\ttask queue task failed: expected\n2026-09-15 03:25:30\t1087804\tscope-stop-test\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_sync.cpp:65\tALL PASS: 37 checks\n",
+    "stderr": ""
+  },
+  {
+    "test": "test_fiber_errno",
+    "mode": "steal",
+    "repeat": 0,
+    "args": [],
+    "elapsed_ms": 250.8368929999997,
+    "status": 0,
+    "signal": null,
+    "stdout": "2026-09-15 03:25:30\t1087813\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:145\terrno isolation: 512 forced migrations\n2026-09-15 03:25:30\t1087813\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\trecv timeout: workers=1087815,1087816,1087815 result=-1 errno=110 fiber_errno=110 after_yield=110\n2026-09-15 03:25:30\t1087813\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tread timeout: workers=1087815,1087816,1087815 result=-1 errno=110 fiber_errno=110 after_yield=110\n2026-09-15 03:25:30\t1087813\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tforeign abortEvent: workers=1087815,1087816,1087815 result=-1 errno=125 fiber_errno=125 after_yield=125\n2026-09-15 03:25:30\t1087813\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tforeign close: workers=1087815,1087816,1087815 result=-1 errno=125 fiber_errno=125 after_yield=125\n2026-09-15 03:25:30\t1087813\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\trecv EFAULT after readiness: workers=1087815,1087816,1087815 result=-1 errno=14 fiber_errno=14 after_yield=14\n2026-09-15 03:25:30\t1087813\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tunmanaged bad fd: workers=1087815,1087815,1087816 result=-1 errno=9 fiber_errno=9 after_yield=9\n2026-09-15 03:25:30\t1087813\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tuser nonblocking recv: workers=1087815,1087815,1087816 result=-1 errno=11 fiber_errno=11 after_yield=11\n2026-09-15 03:25:30\t1087813\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tarmEvent invalid fd: workers=1087815,1087815,1087816 result=-1 errno=9 fiber_errno=9 after_yield=9\n2026-09-15 03:25:30\t1087815\t_0\t23\t[ERROR]\t[system]\t/home/bronx/remote/bx_main/build-bx-scheduler-fair/runtime/steal/bronx/core/src/reactor.cpp:144\tepoll_ctl(5, 1, 8, 2147483649):-1 (1) (Operation not permitted) fd_ctx->events=0\n2026-09-15 03:25:30\t1087813\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tarmEvent epoll failure: workers=1087815,1087815,1087816 result=-1 errno=1 fiber_errno=1 after_yield=1\n2026-09-15 03:25:30\t1087813\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tconnect immediate EINVAL: workers=1087815,1087815,1087816 result=-1 errno=22 fiber_errno=22 after_yield=22\n2026-09-15 03:25:30\t1087813\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tconnect SO_ERROR refusal: workers=1087815,1087816,1087815 result=-1 errno=111 fiber_errno=111 after_yield=111\n2026-09-15 03:25:30\t1087813\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tconnect timeout: workers=1087815,1087816,1087815 result=-1 errno=110 fiber_errno=110 after_yield=110\n2026-09-15 03:25:30\t1087813\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tconnect cancellation: workers=1087815,1087816,1087815 result=-1 errno=125 fiber_errno=125 after_yield=125\n2026-09-15 03:25:30\t1087816\t_1\t32\t[ERROR]\t[system]\t/home/bronx/remote/bx_main/build-bx-scheduler-fair/runtime/steal/bronx/net/src/net_socket.cpp:321\tsock=9 connect(127.0.0.1:53567) error errno=111 errstr=Connection refused\n2026-09-15 03:25:30\t1087813\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tBxSocket connect refusal: workers=1087815,1087816,1087815 result=-1 errno=111 fiber_errno=111 after_yield=111\n2026-09-15 03:25:30\t1087816\t_1\t34\t[ERROR]\t[system]\t/home/bronx/remote/bx_main/build-bx-scheduler-fair/runtime/steal/bronx/net/src/net_socket.cpp:339\tsock=9 connect(127.0.0.1:36385) timeout=1000 error errno=111 errstr=Connection refused\n2026-09-15 03:25:30\t1087813\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tBxSocket timed connect refusal: workers=1087815,1087816,1087815 result=-1 errno=111 fiber_errno=111 after_yield=111\n2026-09-15 03:25:30\t1087813\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tBxSocketStream timeout: workers=1087815,1087816,1087815 result=-1 errno=110 fiber_errno=110 after_yield=110\n2026-09-15 03:25:30\t1087813\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tBxSocketStream disconnected: workers=1087815,1087815,1087816 result=-1 errno=107 fiber_errno=107 after_yield=107\n2026-09-15 03:25:30\t1087813\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tBxSocket accept cancellation: workers=1087815,1087816,1087815 result=-1 errno=125 fiber_errno=125 after_yield=125\n2026-09-15 03:25:30\t1087813\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:192\tBxTcpServer accept loop cancellation: workers=1087815,1087816,1087815 result=-1 errno=125 fiber_errno=125 after_yield=125\n2026-09-15 03:25:30\t1087813\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:354\ttimeout publication: 1024 real recv timeouts, 569 observed migrations\n2026-09-15 03:25:30\t1087813\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/test_fiber_errno.cpp:371\tALL PASS: 1317 checks\n",
+    "stderr": ""
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal",
+    "repeat": 0,
+    "args": [],
+    "elapsed_ms": 8.258468999996694,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=733 ready_us=27 park_us=533 resume_us=3 exit_after_resume_us=53 total_us=1379\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 733,
+      "ready_us": 27,
+      "park_us": 533,
+      "resume_us": 3,
+      "exit_after_resume_us": 53,
+      "total_us": 1379
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal",
+    "repeat": 0,
+    "args": [],
+    "elapsed_ms": 58.02818800000023,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 9.613 ms\nSTAGE early_wakeup 39.315 ms\nSTAGE duplicate_dispatch 1.350 ms\nSTAGE cancel_after_migration 2.585 ms\n2026-09-15 03:25:30\t1087917\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 2.585
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal",
+    "repeat": 1,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.520276000002923,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=240 ready_us=85 park_us=207 resume_us=41 exit_after_resume_us=302 total_us=886\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 240,
+      "ready_us": 85,
+      "park_us": 207,
+      "resume_us": 41,
+      "exit_after_resume_us": 302,
+      "total_us": 886
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal",
+    "repeat": 1,
+    "args": [],
+    "elapsed_ms": 55.00205599999754,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 13.464 ms\nSTAGE early_wakeup 36.230 ms\nSTAGE duplicate_dispatch 1.340 ms\nSTAGE cancel_after_migration 1.444 ms\n2026-09-15 03:25:30\t1087935\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.444
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal",
+    "repeat": 2,
+    "args": [],
+    "elapsed_ms": 2.0764599999965867,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=181 ready_us=48 park_us=223 resume_us=21 exit_after_resume_us=33 total_us=515\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 181,
+      "ready_us": 48,
+      "park_us": 223,
+      "resume_us": 21,
+      "exit_after_resume_us": 33,
+      "total_us": 515
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal",
+    "repeat": 2,
+    "args": [],
+    "elapsed_ms": 40.900399999998626,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 2.939 ms\nSTAGE early_wakeup 32.839 ms\nSTAGE duplicate_dispatch 1.133 ms\nSTAGE cancel_after_migration 1.546 ms\n2026-09-15 03:25:30\t1087953\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.546
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal",
+    "repeat": 3,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.422738000001118,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=159 ready_us=38 park_us=203 resume_us=15 exit_after_resume_us=226 total_us=648\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 159,
+      "ready_us": 38,
+      "park_us": 203,
+      "resume_us": 15,
+      "exit_after_resume_us": 226,
+      "total_us": 648
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal",
+    "repeat": 3,
+    "args": [],
+    "elapsed_ms": 54.34533200000078,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.071 ms\nSTAGE early_wakeup 43.893 ms\nSTAGE duplicate_dispatch 2.557 ms\nSTAGE cancel_after_migration 1.565 ms\n2026-09-15 03:25:30\t1087971\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.565
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal",
+    "repeat": 4,
+    "args": [],
+    "elapsed_ms": 3.9463460000006307,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=366 ready_us=120 park_us=220 resume_us=228 exit_after_resume_us=179 total_us=1126\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 366,
+      "ready_us": 120,
+      "park_us": 220,
+      "resume_us": 228,
+      "exit_after_resume_us": 179,
+      "total_us": 1126
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal",
+    "repeat": 4,
+    "args": [],
+    "elapsed_ms": 73.81586200000311,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 5.113 ms\nSTAGE early_wakeup 58.287 ms\nSTAGE duplicate_dispatch 6.018 ms\nSTAGE cancel_after_migration 2.066 ms\n2026-09-15 03:25:30\t1088052\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 2.066
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal",
+    "repeat": 5,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 6.738819000001968,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=232 ready_us=42 park_us=2629 resume_us=19 exit_after_resume_us=861 total_us=3794\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 232,
+      "ready_us": 42,
+      "park_us": 2629,
+      "resume_us": 19,
+      "exit_after_resume_us": 861,
+      "total_us": 3794
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal",
+    "repeat": 5,
+    "args": [],
+    "elapsed_ms": 58.27934499999901,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 9.200 ms\nSTAGE early_wakeup 42.956 ms\nSTAGE duplicate_dispatch 1.383 ms\nSTAGE cancel_after_migration 1.475 ms\n2026-09-15 03:25:30\t1088155\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.475
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal",
+    "repeat": 6,
+    "args": [],
+    "elapsed_ms": 3.5209460000005492,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=555 ready_us=101 park_us=186 resume_us=11 exit_after_resume_us=97 total_us=960\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 555,
+      "ready_us": 101,
+      "park_us": 186,
+      "resume_us": 11,
+      "exit_after_resume_us": 97,
+      "total_us": 960
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal",
+    "repeat": 6,
+    "args": [],
+    "elapsed_ms": 45.127692000001844,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 5.870 ms\nSTAGE early_wakeup 33.654 ms\nSTAGE duplicate_dispatch 1.036 ms\nSTAGE cancel_after_migration 1.394 ms\n2026-09-15 03:25:30\t1088194\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.394
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal",
+    "repeat": 7,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.4849450000001525,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=258 ready_us=85 park_us=208 resume_us=40 exit_after_resume_us=230 total_us=832\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 258,
+      "ready_us": 85,
+      "park_us": 208,
+      "resume_us": 40,
+      "exit_after_resume_us": 230,
+      "total_us": 832
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal",
+    "repeat": 7,
+    "args": [],
+    "elapsed_ms": 51.1072920000006,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.013 ms\nSTAGE early_wakeup 40.020 ms\nSTAGE duplicate_dispatch 4.528 ms\nSTAGE cancel_after_migration 1.536 ms\n2026-09-15 03:25:30\t1088212\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.536
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal",
+    "repeat": 8,
+    "args": [],
+    "elapsed_ms": 2.552692000001116,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=279 ready_us=107 park_us=158 resume_us=24 exit_after_resume_us=56 total_us=633\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 279,
+      "ready_us": 107,
+      "park_us": 158,
+      "resume_us": 24,
+      "exit_after_resume_us": 56,
+      "total_us": 633
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal",
+    "repeat": 8,
+    "args": [],
+    "elapsed_ms": 47.71954999999798,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 7.835 ms\nSTAGE early_wakeup 35.185 ms\nSTAGE duplicate_dispatch 1.220 ms\nSTAGE cancel_after_migration 1.556 ms\n2026-09-15 03:25:30\t1088267\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.556
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal",
+    "repeat": 9,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.416446999999607,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=239 ready_us=84 park_us=207 resume_us=40 exit_after_resume_us=292 total_us=873\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 239,
+      "ready_us": 84,
+      "park_us": 207,
+      "resume_us": 40,
+      "exit_after_resume_us": 292,
+      "total_us": 873
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal",
+    "repeat": 9,
+    "args": [],
+    "elapsed_ms": 50.98717300000135,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 6.516 ms\nSTAGE early_wakeup 34.010 ms\nSTAGE duplicate_dispatch 3.309 ms\nSTAGE cancel_after_migration 4.210 ms\n2026-09-15 03:25:31\t1088285\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 4.21
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal",
+    "repeat": 10,
+    "args": [],
+    "elapsed_ms": 3.17120900000009,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=327 ready_us=46 park_us=205 resume_us=13 exit_after_resume_us=218 total_us=821\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 327,
+      "ready_us": 46,
+      "park_us": 205,
+      "resume_us": 13,
+      "exit_after_resume_us": 218,
+      "total_us": 821
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal",
+    "repeat": 10,
+    "args": [],
+    "elapsed_ms": 51.18658100000175,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 6.175 ms\nSTAGE early_wakeup 38.773 ms\nSTAGE duplicate_dispatch 1.648 ms\nSTAGE cancel_after_migration 1.820 ms\n2026-09-15 03:25:31\t1088314\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.82
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal",
+    "repeat": 11,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.574273999998695,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=262 ready_us=80 park_us=174 resume_us=52 exit_after_resume_us=224 total_us=802\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 262,
+      "ready_us": 80,
+      "park_us": 174,
+      "resume_us": 52,
+      "exit_after_resume_us": 224,
+      "total_us": 802
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal",
+    "repeat": 11,
+    "args": [],
+    "elapsed_ms": 60.2931430000026,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 11.663 ms\nSTAGE early_wakeup 39.199 ms\nSTAGE duplicate_dispatch 2.314 ms\nSTAGE cancel_after_migration 1.508 ms\n2026-09-15 03:25:31\t1088368\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.508
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal",
+    "repeat": 12,
+    "args": [],
+    "elapsed_ms": 2.653562999999849,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=334 ready_us=93 park_us=222 resume_us=26 exit_after_resume_us=44 total_us=731\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 334,
+      "ready_us": 93,
+      "park_us": 222,
+      "resume_us": 26,
+      "exit_after_resume_us": 44,
+      "total_us": 731
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal",
+    "repeat": 12,
+    "args": [],
+    "elapsed_ms": 51.979551000000356,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 7.329 ms\nSTAGE early_wakeup 38.429 ms\nSTAGE duplicate_dispatch 1.706 ms\nSTAGE cancel_after_migration 1.518 ms\n2026-09-15 03:25:31\t1088386\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.518
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal",
+    "repeat": 13,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 3.523737000003166,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=308 ready_us=71 park_us=198 resume_us=57 exit_after_resume_us=224 total_us=871\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 308,
+      "ready_us": 71,
+      "park_us": 198,
+      "resume_us": 57,
+      "exit_after_resume_us": 224,
+      "total_us": 871
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal",
+    "repeat": 13,
+    "args": [],
+    "elapsed_ms": 45.677254999998695,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.669 ms\nSTAGE early_wakeup 36.369 ms\nSTAGE duplicate_dispatch 1.595 ms\nSTAGE cancel_after_migration 1.547 ms\n2026-09-15 03:25:31\t1088404\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.547
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal",
+    "repeat": 14,
+    "args": [],
+    "elapsed_ms": 2.9042200000003504,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=296 ready_us=85 park_us=216 resume_us=42 exit_after_resume_us=108 total_us=758\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 296,
+      "ready_us": 85,
+      "park_us": 216,
+      "resume_us": 42,
+      "exit_after_resume_us": 108,
+      "total_us": 758
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal",
+    "repeat": 14,
+    "args": [],
+    "elapsed_ms": 44.833122,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 4.279 ms\nSTAGE early_wakeup 35.240 ms\nSTAGE duplicate_dispatch 1.527 ms\nSTAGE cancel_after_migration 1.506 ms\n2026-09-15 03:25:31\t1088422\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.506
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal",
+    "repeat": 15,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 3.3450359999987995,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=564 ready_us=65 park_us=212 resume_us=39 exit_after_resume_us=248 total_us=1140\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 564,
+      "ready_us": 65,
+      "park_us": 212,
+      "resume_us": 39,
+      "exit_after_resume_us": 248,
+      "total_us": 1140
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal",
+    "repeat": 15,
+    "args": [],
+    "elapsed_ms": 45.311103,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.323 ms\nSTAGE early_wakeup 35.954 ms\nSTAGE duplicate_dispatch 1.565 ms\nSTAGE cancel_after_migration 1.433 ms\n2026-09-15 03:25:31\t1088440\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.433
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal",
+    "repeat": 16,
+    "args": [],
+    "elapsed_ms": 2.9772999999986496,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=244 ready_us=96 park_us=269 resume_us=26 exit_after_resume_us=77 total_us=737\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 244,
+      "ready_us": 96,
+      "park_us": 269,
+      "resume_us": 26,
+      "exit_after_resume_us": 77,
+      "total_us": 737
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal",
+    "repeat": 16,
+    "args": [],
+    "elapsed_ms": 44.680295000001934,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.223 ms\nSTAGE early_wakeup 35.860 ms\nSTAGE duplicate_dispatch 1.457 ms\nSTAGE cancel_after_migration 1.541 ms\n2026-09-15 03:25:31\t1088458\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.541
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal",
+    "repeat": 17,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.4009469999982684,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=228 ready_us=57 park_us=230 resume_us=24 exit_after_resume_us=269 total_us=820\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 228,
+      "ready_us": 57,
+      "park_us": 230,
+      "resume_us": 24,
+      "exit_after_resume_us": 269,
+      "total_us": 820
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal",
+    "repeat": 17,
+    "args": [],
+    "elapsed_ms": 42.78620200000296,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 3.052 ms\nSTAGE early_wakeup 33.813 ms\nSTAGE duplicate_dispatch 1.472 ms\nSTAGE cancel_after_migration 1.565 ms\n2026-09-15 03:25:31\t1088476\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.565
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal",
+    "repeat": 18,
+    "args": [],
+    "elapsed_ms": 2.8689290000002075,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=349 ready_us=59 park_us=212 resume_us=44 exit_after_resume_us=48 total_us=724\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 349,
+      "ready_us": 59,
+      "park_us": 212,
+      "resume_us": 44,
+      "exit_after_resume_us": 48,
+      "total_us": 724
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal",
+    "repeat": 18,
+    "args": [],
+    "elapsed_ms": 46.05953199999931,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 6.902 ms\nSTAGE early_wakeup 33.915 ms\nSTAGE duplicate_dispatch 1.137 ms\nSTAGE cancel_after_migration 1.543 ms\n2026-09-15 03:25:31\t1088494\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.543
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal",
+    "repeat": 19,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.9347600000000966,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=301 ready_us=90 park_us=216 resume_us=46 exit_after_resume_us=356 total_us=1020\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 301,
+      "ready_us": 90,
+      "park_us": 216,
+      "resume_us": 46,
+      "exit_after_resume_us": 356,
+      "total_us": 1020
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal",
+    "repeat": 19,
+    "args": [],
+    "elapsed_ms": 45.01386499999717,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 5.847 ms\nSTAGE early_wakeup 33.806 ms\nSTAGE duplicate_dispatch 1.010 ms\nSTAGE cancel_after_migration 1.584 ms\n2026-09-15 03:25:31\t1088512\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.584
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal",
+    "repeat": 20,
+    "args": [],
+    "elapsed_ms": 2.264452999999776,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=252 ready_us=80 park_us=209 resume_us=23 exit_after_resume_us=45 total_us=620\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 252,
+      "ready_us": 80,
+      "park_us": 209,
+      "resume_us": 23,
+      "exit_after_resume_us": 45,
+      "total_us": 620
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal",
+    "repeat": 20,
+    "args": [],
+    "elapsed_ms": 46.07444799999939,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 7.806 ms\nSTAGE early_wakeup 33.468 ms\nSTAGE duplicate_dispatch 1.135 ms\nSTAGE cancel_after_migration 1.459 ms\n2026-09-15 03:25:31\t1088530\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.459
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal",
+    "repeat": 21,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.1390409999985422,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=214 ready_us=47 park_us=210 resume_us=39 exit_after_resume_us=219 total_us=739\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 214,
+      "ready_us": 47,
+      "park_us": 210,
+      "resume_us": 39,
+      "exit_after_resume_us": 219,
+      "total_us": 739
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal",
+    "repeat": 21,
+    "args": [],
+    "elapsed_ms": 78.86999900000228,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 9.441 ms\nSTAGE early_wakeup 63.674 ms\nSTAGE duplicate_dispatch 1.689 ms\nSTAGE cancel_after_migration 1.600 ms\n2026-09-15 03:25:31\t1088548\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.6
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal",
+    "repeat": 22,
+    "args": [],
+    "elapsed_ms": 5.197755000001052,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=524 ready_us=108 park_us=216 resume_us=53 exit_after_resume_us=104 total_us=1028\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 524,
+      "ready_us": 108,
+      "park_us": 216,
+      "resume_us": 53,
+      "exit_after_resume_us": 104,
+      "total_us": 1028
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal",
+    "repeat": 22,
+    "args": [],
+    "elapsed_ms": 76.12360600000102,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 20.086 ms\nSTAGE early_wakeup 43.860 ms\nSTAGE duplicate_dispatch 2.394 ms\nSTAGE cancel_after_migration 1.511 ms\n2026-09-15 03:25:31\t1088566\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.511
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal",
+    "repeat": 23,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 3.2787050000006275,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=532 ready_us=100 park_us=211 resume_us=53 exit_after_resume_us=235 total_us=1142\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 532,
+      "ready_us": 100,
+      "park_us": 211,
+      "resume_us": 53,
+      "exit_after_resume_us": 235,
+      "total_us": 1142
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal",
+    "repeat": 23,
+    "args": [],
+    "elapsed_ms": 74.86469799999759,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 11.950 ms\nSTAGE early_wakeup 54.264 ms\nSTAGE duplicate_dispatch 2.724 ms\nSTAGE cancel_after_migration 1.952 ms\n2026-09-15 03:25:31\t1088584\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.952
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal",
+    "repeat": 24,
+    "args": [],
+    "elapsed_ms": 3.765978000003088,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=434 ready_us=303 park_us=200 resume_us=46 exit_after_resume_us=74 total_us=1070\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 434,
+      "ready_us": 303,
+      "park_us": 200,
+      "resume_us": 46,
+      "exit_after_resume_us": 74,
+      "total_us": 1070
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal",
+    "repeat": 24,
+    "args": [],
+    "elapsed_ms": 69.97472200000266,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 17.920 ms\nSTAGE early_wakeup 43.573 ms\nSTAGE duplicate_dispatch 1.635 ms\nSTAGE cancel_after_migration 1.801 ms\n2026-09-15 03:25:31\t1088604\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.801
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal",
+    "repeat": 25,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 5.557074000000284,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=252 ready_us=59 park_us=235 resume_us=39 exit_after_resume_us=682 total_us=1285\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 252,
+      "ready_us": 59,
+      "park_us": 235,
+      "resume_us": 39,
+      "exit_after_resume_us": 682,
+      "total_us": 1285
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal",
+    "repeat": 25,
+    "args": [],
+    "elapsed_ms": 99.85205499999938,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 15.987 ms\nSTAGE early_wakeup 70.206 ms\nSTAGE duplicate_dispatch 2.603 ms\nSTAGE cancel_after_migration 4.259 ms\n2026-09-15 03:25:32\t1088628\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 4.259
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal",
+    "repeat": 26,
+    "args": [],
+    "elapsed_ms": 4.855976999999257,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=307 ready_us=49 park_us=177 resume_us=17 exit_after_resume_us=39 total_us=599\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 307,
+      "ready_us": 49,
+      "park_us": 177,
+      "resume_us": 17,
+      "exit_after_resume_us": 39,
+      "total_us": 599
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal",
+    "repeat": 26,
+    "args": [],
+    "elapsed_ms": 64.49193799999921,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 14.265 ms\nSTAGE early_wakeup 43.389 ms\nSTAGE duplicate_dispatch 2.128 ms\nSTAGE cancel_after_migration 1.655 ms\n2026-09-15 03:25:32\t1088664\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.655
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal",
+    "repeat": 27,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 5.428370999998151,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=1828 ready_us=75 park_us=221 resume_us=30 exit_after_resume_us=399 total_us=2570\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 1828,
+      "ready_us": 75,
+      "park_us": 221,
+      "resume_us": 30,
+      "exit_after_resume_us": 399,
+      "total_us": 2570
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal",
+    "repeat": 27,
+    "args": [],
+    "elapsed_ms": 62.78496300000188,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 10.210 ms\nSTAGE early_wakeup 43.475 ms\nSTAGE duplicate_dispatch 2.005 ms\nSTAGE cancel_after_migration 3.013 ms\n2026-09-15 03:25:32\t1088682\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 3.013
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal",
+    "repeat": 28,
+    "args": [],
+    "elapsed_ms": 3.9153470000019297,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=443 ready_us=65 park_us=219 resume_us=46 exit_after_resume_us=219 total_us=1005\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 443,
+      "ready_us": 65,
+      "park_us": 219,
+      "resume_us": 46,
+      "exit_after_resume_us": 219,
+      "total_us": 1005
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal",
+    "repeat": 28,
+    "args": [],
+    "elapsed_ms": 67.41407400000026,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 13.584 ms\nSTAGE early_wakeup 44.697 ms\nSTAGE duplicate_dispatch 3.732 ms\nSTAGE cancel_after_migration 1.438 ms\n2026-09-15 03:25:32\t1088700\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.438
+  },
+  {
+    "test": "check_cancel",
+    "mode": "steal",
+    "repeat": 29,
+    "args": [
+      "wait"
+    ],
+    "elapsed_ms": 2.8917209999999614,
+    "status": 0,
+    "signal": null,
+    "stdout": "CANCEL construct_us=348 ready_us=93 park_us=208 resume_us=23 exit_after_resume_us=316 total_us=1000\n",
+    "stderr": "",
+    "metrics": {
+      "construct_us": 348,
+      "ready_us": 93,
+      "park_us": 208,
+      "resume_us": 23,
+      "exit_after_resume_us": 316,
+      "total_us": 1000
+    }
+  },
+  {
+    "test": "check_migration_stages",
+    "mode": "steal",
+    "repeat": 29,
+    "args": [],
+    "elapsed_ms": 56.1262229999993,
+    "status": 0,
+    "signal": null,
+    "stdout": "STAGE thread_handoff 12.453 ms\nSTAGE early_wakeup 38.237 ms\nSTAGE duplicate_dispatch 1.423 ms\nSTAGE cancel_after_migration 1.427 ms\n2026-09-15 03:25:32\t1088718\tUNKNOW\t0\t[INFO]\t[root]\t/home/bronx/remote/bx_main/test/bronx/scheduler_perf/check_migration_stages.cpp:20\tALL PASS: 25 checks\n",
+    "stderr": "",
+    "cancel_stage_ms": 1.427
+  }
+]
