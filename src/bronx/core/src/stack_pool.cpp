@@ -1,6 +1,9 @@
 #include "stack_pool.h"
 #include <sys/mman.h>
 #include <unistd.h>
+#include <limits>
+#include <mutex>
+#include <new>
 #include <unordered_map>
 #include <vector>
 
@@ -15,15 +18,28 @@ static std::atomic<uint64_t> g_pooled{0};
 // 配置(首次 Alloc 前 Configure 定,之后只读)
 static size_t g_poolCapPerSize = 8;      // 每线程每尺寸缓存上限
 static bool   g_guardPage      = true;   // 是否加 PROT_NONE 保护页
-static std::atomic<bool> g_configured{false};
+static std::once_flag g_configured;
 
 static size_t PageSize(){
-    static const size_t ps = (size_t)::sysconf(_SC_PAGESIZE);
+    static const size_t ps = [] {
+        const long value = ::sysconf(_SC_PAGESIZE);
+        return value > 0 ? static_cast<size_t>(value) : size_t(0);
+    }();
     return ps;
 }
 
-static size_t RoundUp(size_t n, size_t align){
-    return (n + align - 1) & ~(align - 1);
+size_t BxStackAllocator::NormalizeSize(size_t size){
+    const size_t page = PageSize();
+    // Bound pointer differences and reserve room for a guard even if disabled.
+    const size_t limit = static_cast<size_t>(std::numeric_limits<ptrdiff_t>::max());
+    if(!page || size < MinStackSize || size > limit - page){
+        return 0;
+    }
+    const size_t padding = (page - size % page) % page;
+    if(padding > limit - page - size){
+        return 0;
+    }
+    return size + padding;
 }
 
 // guard page 占的字节数(0 表示关)
@@ -31,9 +47,15 @@ static size_t GuardBytes(){
     return g_guardPage ? PageSize() : 0;
 }
 
-// 由可用大小算 mmap 总长度(可用区页对齐 + guard),Alloc/Dealloc 用同一 size 故确定
+// size is already validated and page-rounded, including pool keys.
 static size_t TotalLen(size_t usableSize){
-    return RoundUp(usableSize, PageSize()) + GuardBytes();
+    return usableSize + GuardBytes();
+}
+
+static void Unmap(void* base, size_t total){
+    if(::munmap(base, total) == 0){
+        g_munmaps.fetch_add(1, std::memory_order_relaxed);
+    }
 }
 
 // 每线程栈池:key=可用大小,value=一组 mmap 基址
@@ -46,8 +68,7 @@ struct ThreadStackPool {
         for(auto& kv : freeBySize){
             size_t total = TotalLen(kv.first);
             for(void* base : kv.second){
-                ::munmap(base, total);
-                g_munmaps.fetch_add(1, std::memory_order_relaxed);
+                Unmap(base, total);
             }
         }
     }
@@ -57,16 +78,16 @@ struct ThreadStackPool {
 static thread_local ThreadStackPool t_pool;
 
 void BxStackAllocator::Configure(size_t poolCapPerSize, bool guardPage){
-    bool expected = false;
-    // 只认第一次;首次 Alloc 已发生后再调无效(避免运行期改布局)
-    if(g_configured.compare_exchange_strong(expected, true)){
+    // Publish both layout fields together before any allocation can use them.
+    std::call_once(g_configured, [=] {
         g_poolCapPerSize = poolCapPerSize;
         g_guardPage      = guardPage;
-    }
+    });
 }
 
 void* BxStackAllocator::Alloc(size_t size){
-    g_configured.store(true, std::memory_order_relaxed);  // 锁定配置
+    Configure(8, true);  // Lock defaults if no explicit configuration won first.
+    size = NormalizeSize(size);
     if(size == 0){
         return nullptr;
     }
@@ -80,7 +101,7 @@ void* BxStackAllocator::Alloc(size_t size){
         return (char*)base + GuardBytes();   // 可用区在 guard page 之上
     }
 
-    // 池空:新 mmap 一整块 [guard | 可用]
+    // No MAP_POPULATE or pre-touch: Linux faults in anonymous pages on access.
     size_t total = TotalLen(size);
     void* base = ::mmap(nullptr, total, PROT_READ | PROT_WRITE,
                         MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
@@ -89,11 +110,10 @@ void* BxStackAllocator::Alloc(size_t size){
     }
     g_mmaps.fetch_add(1, std::memory_order_relaxed);
 
-    // 低地址端一页设 PROT_NONE:x86 栈向下增长,溢出触碰它即 SIGSEGV
+    // Both x86-64 and AArch64 stacks grow toward this low-address guard.
     if(g_guardPage){
         if(::mprotect(base, PageSize(), PROT_NONE) != 0){
-            ::munmap(base, total);
-            g_mmaps.fetch_sub(1, std::memory_order_relaxed);
+            Unmap(base, total);
             return nullptr;
         }
     }
@@ -101,20 +121,26 @@ void* BxStackAllocator::Alloc(size_t size){
 }
 
 void BxStackAllocator::Dealloc(void* usable, size_t size){
+    size = NormalizeSize(size);
     if(!usable || size == 0){
         return;
     }
     void* base = (char*)usable - GuardBytes();   // 回推 mmap 基址
 
     // 池未满就入池复用,否则真 munmap
-    auto& bases = t_pool.freeBySize[size];
-    if(bases.size() < g_poolCapPerSize){
-        bases.push_back(base);
-        g_pooled.fetch_add(1, std::memory_order_relaxed);
-        return;
+    try {
+        if(g_poolCapPerSize){
+            auto& bases = t_pool.freeBySize[size];
+            if(bases.size() < g_poolCapPerSize){
+                bases.push_back(base);
+                g_pooled.fetch_add(1, std::memory_order_relaxed);
+                return;
+            }
+        }
+    } catch(const std::bad_alloc&) {
+        // Returning a stack must still release it when pool bookkeeping fails.
     }
-    ::munmap(base, TotalLen(size));
-    g_munmaps.fetch_add(1, std::memory_order_relaxed);
+    Unmap(base, TotalLen(size));
 }
 
 BxStackPoolStats BxStackAllocator::Stats(){

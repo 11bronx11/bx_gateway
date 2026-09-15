@@ -5,8 +5,9 @@
 // 反复大块 mmap 和首次触页。二是每块栈低地址端垫一页 PROT_NONE 当 guard,栈向下写溢出
 // 一碰就 SIGSEGV,不会闷声踩坏邻居内存。
 //
-// mmap 出来的一整块是 [guard 页 | 可用栈],基址就是 guard 页,可用区 ss_sp 从基址往后
-// 一页开始。ucontext 的栈不能搬,所以做不了 Go 那种自动扩栈,这里只管池化和溢出报警。
+// mmap 出来的一整块是 [guard 页 | 可用栈],基址就是 guard 页,可用区从基址往后
+// 一页开始。整个最大可用区一次映射,地址固定;Linux 匿名 mmap 按访问分配物理页。
+// 不预触页,不在运行中搬栈或 mprotect 扩容。池内已触碰的页可能继续驻留。
 
 #include <atomic>
 #include <cstddef>
@@ -24,7 +25,12 @@ struct BxStackPoolStats {
 
 class BxStackAllocator {
 public:
-    // 分配 size 字节可用栈,返回可用区起址(guard page 之上)。失败返回 nullptr。
+    // Conservative room for fcontext, ABI alignment/red zone and the entry call chain.
+    static constexpr size_t MinStackSize = 64 * 1024;
+    // Page-rounded maximum usable capacity; zero means too small or overflowing.
+    static size_t NormalizeSize(size_t size);
+
+    // 分配最大可用栈(向上页对齐),返回可用区起址。无效尺寸或失败返回 nullptr。
     static void* Alloc(size_t size);
     // 归还栈(usable=Alloc 的返回值,size 同分配值)。入池或 munmap。
     static void  Dealloc(void* usable, size_t size);

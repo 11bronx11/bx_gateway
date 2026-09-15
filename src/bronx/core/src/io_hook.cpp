@@ -86,8 +86,44 @@ static _HookIniter s_hook_initer;
 
 // 配合条件定时器:cancelled 记录这次等待是被超时取消(置 ETIMEDOUT)
 struct timer_info{
+    bronx::BxMutex mutex;
+    bool active = true;
     int cancelled = 0;
+
+    void timeout(bronx::BxIoManager* iom, int fd, bronx::BxIoManager::Event event){
+        bronx::BxMutex::Lock lock(mutex);
+        if(active && iom->abortEvent(fd, event)){
+            cancelled = ETIMEDOUT;
+        }
+    }
+
+    int finish(){
+        // abortEvent enqueues before returning. Wait for its error publication;
+        // also retire callbacks already extracted from the timer queue.
+        bronx::BxMutex::Lock lock(mutex);
+        active = false;
+        return cancelled;
+    }
 };
+
+struct IoResult{
+    ssize_t value;
+    int error;
+};
+
+// libc 调用和 errno 采样必须在同一 worker 内完成,禁止内联进可能迁移的栈帧。
+template<typename OriginFun, typename... Args>
+[[gnu::noinline]] static IoResult call_io(OriginFun fun, Args&&... args){
+    ssize_t n = fun(std::forward<Args>(args)...);
+    return {n, n == -1 ? errno : 0};
+}
+
+static ssize_t return_io(IoResult result){
+    if(result.value == -1){
+        bronx::SetFiberErrno(result.error);
+    }
+    return result.value;
+}
 
 
 // 所有读写类 hook 的公共骨架。
@@ -101,30 +137,31 @@ static ssize_t do_io(int fd, OriginFun fun, const char* hook_fun_name,
 
     bronx::BxFdCtx::ptr ctx = bronx::FdMgr::GetInstance()->get(fd);
     if(!ctx){
-        return fun(fd, std::forward<Args>(args)...);   // 没上下文,当普通 fd
+        return return_io(call_io(fun, fd, std::forward<Args>(args)...));
     }
 
     if(ctx->isClose()){
-        errno = EBADF;
+        bronx::SetFiberErrno(EBADF);
         return -1;
     }
 
     // 不归 hook 管、或用户自己设了非阻塞,都走原调用
     if(!ctx->isHookNonblock() || ctx->getUserNonblock()){
-        return fun(fd, std::forward<Args>(args)...);
+        return return_io(call_io(fun, fd, std::forward<Args>(args)...));
     }
 
     uint64_t to = ctx->getTimeout(timeout_so);
-    std::shared_ptr<timer_info> tinfo;
 
     // 核心循环:遇 EAGAIN 就挂事件 + yield,被唤醒后重试;设了超时还挂个定时器兜底。
     ssize_t n;
     while(true){
+        IoResult result;
         do{
-            n = fun(fd, std::forward<Args>(args)...);
-        }while(n == -1 && errno == EINTR);   // 被信号打断,重试
+            result = call_io(fun, fd, std::forward<Args>(args)...);
+        }while(result.value == -1 && result.error == EINTR); // 被信号打断,重试
+        n = result.value;
 
-        if(n == -1 && errno == EAGAIN){
+        if(n == -1 && result.error == EAGAIN){
             bronx::BxIoManager* iom = bronx::BxIoManager::Current();
             bronx::BxTimer::ptr timer;
 
@@ -134,36 +171,28 @@ static ssize_t do_io(int fd, OriginFun fun, const char* hook_fun_name,
             bool is_write = (event == bronx::BxIoManager::EV_OUT);
             uint64_t cancel_gen = ctx->getCancelGen(is_write);
 
-            if(to != (uint64_t)-1){
-                // 超时定时器:到点了取消这个事件
-                if(!tinfo) tinfo = std::make_shared<timer_info>();
-                std::weak_ptr<timer_info> winfo(tinfo);
-                timer = iom->addConditionTimer(to, [winfo, fd, iom, event](){
-                    auto t = winfo.lock();
-                    if(!t || t->cancelled){
-                        return;
-                    }
-                    // 先尝试取消,只有真取消成功(事件还挂着、确由超时唤醒)才标 ETIMEDOUT。
-                    // 否则:IO 其实已就绪、事件位已被 idle 清掉,abortEvent 返回 false,
-                    // 这时不能乱标超时,不然会把已就绪的 IO 误判成超时丢掉。
-                    if(iom->abortEvent(fd, (bronx::BxIoManager::Event)(event))){
-                        t->cancelled = ETIMEDOUT;
-                    }
-                }, winfo);
-            }
-
             // 添加事件监听
             // addEvent参数中的回调函数为空，表示将本协程作为回调，IO事件触发后会resume到现在这个协程
             int rt = iom->armEvent(fd, (bronx::BxIoManager::Event)(event));
             if(rt){
-                // addEvent调用失败，记录错误日志，并取消定时器，防止误触发
+                const int error = bronx::GetFiberErrno();
+                // Preserve the registration error across logging.
                 BRONX_LOG_ERROR(g_logger) << hook_fun_name << ": armEvent("
                         << fd << ", " << event <<")";
-                if(timer){
-                    timer->cancel();
-                }
+                bronx::SetFiberErrno(error);
                 return -1;
             } else {
+                std::shared_ptr<timer_info> tinfo;
+                if(to != (uint64_t)-1){
+                    // Arm first, so even a zero-duration timer can cancel this wait.
+                    tinfo = std::make_shared<timer_info>();
+                    std::weak_ptr<timer_info> winfo(tinfo);
+                    timer = iom->addConditionTimer(to, [winfo, fd, iom, event](){
+                        if(auto t = winfo.lock()){
+                            t->timeout(iom, fd, (bronx::BxIoManager::Event)event);
+                        }
+                    }, winfo);
+                }
                 // (取消代次 cancel_gen 已在进入 EAGAIN 分支时采样,见上方 C1 修复)
 
                 // 注册事件成功，本协程yield让出执行权，等待注册的IO事件发生后再resume
@@ -176,15 +205,15 @@ static ssize_t do_io(int fd, OriginFun fun, const char* hook_fun_name,
                 }
 
                 // resume的原因是定时器超时，则返回-1表示操作失败
-                if(tinfo && tinfo->cancelled == ETIMEDOUT){
-                    errno = tinfo->cancelled;
+                if(tinfo && tinfo->finish() == ETIMEDOUT){
+                    bronx::SetFiberErrno(ETIMEDOUT);
                     return -1;
                 }
 
                 // 代次变了 = 这次唤醒来自取消,直接 ECANCELED 退出,
                 // 不能重试(重试还会 EAGAIN 再挂事件,就永久卡住了)。
                 if(ctx->getCancelGen(is_write) != cancel_gen){
-                    errno = ECANCELED;
+                    bronx::SetFiberErrno(ECANCELED);
                     return -1;
                 }
 
@@ -192,9 +221,8 @@ static ssize_t do_io(int fd, OriginFun fun, const char* hook_fun_name,
                 continue;
             }
         }
-        break;
+        return return_io(result);
     }
-    return n;
 }
 
 
@@ -267,23 +295,24 @@ int connect_with_timeout(int sockfd, const struct sockaddr *addr, socklen_t addr
     }
     bronx::BxFdCtx::ptr ctx = bronx::FdMgr::GetInstance()->get(sockfd);
     if(!ctx || ctx->isClose()){
-        errno = EBADF;
+        bronx::SetFiberErrno(EBADF);
         return -1;
     }
 
     if(!ctx->isSocket()){
-        return connect_f(sockfd, addr, addrlen);
+        return return_io(call_io(connect_f, sockfd, addr, addrlen));
     }
     if(ctx->getUserNonblock()){
-        return connect_f(sockfd, addr, addrlen);
+        return return_io(call_io(connect_f, sockfd, addr, addrlen));
     }
 
-    int n = connect_f(sockfd, addr, addrlen);
+    const auto result = call_io(connect_f, sockfd, addr, addrlen);
+    int n = result.value;
     if(n == 0){
         return 0;
-    } else if(n != -1 || errno != EINPROGRESS){
+    } else if(n != -1 || result.error != EINPROGRESS){
         // 不是"连接进行中",直接返回结果
-        return n;
+        return return_io(result);
     }
 
     // EINPROGRESS:连接还在进行,跟 do_io 处理 EAGAIN 一样,挂事件 + 定时器等它完成
@@ -292,58 +321,51 @@ int connect_with_timeout(int sockfd, const struct sockaddr *addr, socklen_t addr
     std::shared_ptr<timer_info> tinfo(new timer_info);
     std::weak_ptr<timer_info> winfo(tinfo);
 
-    // 添加定时器
-    if(timeout_ms != (uint64_t)-1){
-        timer = iom->addConditionTimer(timeout_ms, [winfo, sockfd, iom](){
-            auto t = winfo.lock();
-            if(!t || t->cancelled){
-                return;
-            }
-            // 同 do_io:只有真取消成功才标超时,否则会把已就绪的 connect 误判成超时
-            if(iom->abortEvent(sockfd, bronx::BxIoManager::EV_OUT)){
-                t->cancelled = ETIMEDOUT;
-            }
-        }, winfo);
-    }
-
     // 挂事件前先采样代次,好在等待期间被 abortAll/close 时识别出来
     uint64_t cancel_gen = ctx->getCancelGen(/*write=*/true);
 
     // 连接完成会触发可写事件
     int rt = iom->armEvent(sockfd, bronx::BxIoManager::EV_OUT);
     if(rt == 0){
+        if(timeout_ms != (uint64_t)-1){
+            timer = iom->addConditionTimer(timeout_ms, [winfo, sockfd, iom](){
+                if(auto t = winfo.lock()){
+                    t->timeout(iom, sockfd, bronx::BxIoManager::EV_OUT);
+                }
+            }, winfo);
+        }
         bronx::BxFiber::Current()->yield();
         // 被唤醒
         if(timer){
             timer->cancel();
         }
-        if(tinfo->cancelled == ETIMEDOUT){
-            errno = tinfo->cancelled;
+        if(tinfo->finish() == ETIMEDOUT){
+            bronx::SetFiberErrno(ETIMEDOUT);
             return -1;
         }
         // 代次变了说明 fd 正被取消/关闭,别再 getsockopt(可能已被并发 close),按取消处理
         if(ctx->getCancelGen(/*write=*/true) != cancel_gen){
-            errno = ECANCELED;
+            bronx::SetFiberErrno(ECANCELED);
             return -1;
         }
     } else {
+        const int error = bronx::GetFiberErrno();
         BRONX_LOG_ERROR(g_logger) << "connect armEvent(" << sockfd << ", WRITE)";
-        if(timer){
-            timer->cancel();
-        }
+        bronx::SetFiberErrno(error);
         return -1;
     }
 
     // 用 SO_ERROR 确认连接到底成没成
     int error = 0;
     socklen_t len = sizeof(int);
-    if(getsockopt(sockfd, SOL_SOCKET, SO_ERROR, &error, &len) == -1){
-        return -1;
+    const auto status = call_io(getsockopt, sockfd, SOL_SOCKET, SO_ERROR, &error, &len);
+    if(status.value == -1){
+        return return_io(status);
     }
     if(!error){
         return 0;
     } else {
-        errno = error;
+        bronx::SetFiberErrno(error);
         return -1;
     }
 }
@@ -383,6 +405,27 @@ ssize_t recvfrom(int sockfd, void *buf, size_t len, int flags, struct sockaddr *
 ssize_t recvmsg(int sockfd, struct msghdr *msg, int flags){
     return do_io(sockfd, recvmsg_f, "recvmsg", bronx::BxIoManager::EV_IN, SO_RCVTIMEO, msg, flags);
 }
+
+#if defined(__GLIBC__)
+// Fortify 的检查入口也必须经过 Hook,同时保留 libc 的越界终止语义。
+[[noreturn]] void __chk_fail();
+
+ssize_t __read_chk(int fd, void* buf, size_t count, size_t size){
+    if(count > size) __chk_fail();
+    return read(fd, buf, count);
+}
+
+ssize_t __recv_chk(int fd, void* buf, size_t len, size_t size, int flags){
+    if(len > size) __chk_fail();
+    return recv(fd, buf, len, flags);
+}
+
+ssize_t __recvfrom_chk(int fd, void* buf, size_t len, size_t size, int flags,
+                       struct sockaddr* addr, socklen_t* addrlen){
+    if(len > size) __chk_fail();
+    return recvfrom(fd, buf, len, flags, addr, addrlen);
+}
+#endif
 
 // write
 ssize_t write(int fd, const void *buf, size_t count){

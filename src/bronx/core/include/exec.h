@@ -81,7 +81,9 @@ private:
     // 入队(调用方已持锁)。返回队列原本是否为空,用来决定要不要 wakeup。
     template<class FiberOrCb>
     bool postLocked(FiberOrCb fc, int thread = -1){
-        bool need_tickle = tasks_.empty();
+        // A non-empty queue can still need a wakeup when all idle workers
+        // previously observed only tasks targeted at other workers.
+        bool need_tickle = tasks_.empty() || hasIdleWorker();
         ScheduleTask task(fc, thread);
         if(task.cb || task.fiber){
             tasks_.push_back(task);
@@ -91,6 +93,8 @@ private:
 
 
 protected:
+    // 派生执行设施在停止调度前释放其托管资源。
+    virtual void beforeStop() {}
     // 唤醒阻塞的 worker。BxIoManager 重写为往 pipe 写一字节戳醒 epoll_wait。
     virtual void wakeup();
     // 能否终止:队列空 + 已 stopping。BxIoManager 再叠加"无待处理 IO/定时器"。

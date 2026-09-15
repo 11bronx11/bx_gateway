@@ -5,9 +5,8 @@
 #include "exec.h"
 #include "stack_pool.h"
 #include <atomic>
+#include <cerrno>
 #include <cstdlib>
-
-
 
 namespace bronx{
 
@@ -19,9 +18,21 @@ static std::atomic<uint64_t> s_fiber_count {0};   // 存活协程数
 static thread_local BxFiber* t_fiber = nullptr;         // 本线程当前协程
 static thread_local BxFiber::ptr t_thread_fiber = nullptr;  // 本线程主协程
 
+// Keep TLS access out of stack frames that can migrate between workers.
+[[gnu::noinline]] int GetFiberErrno() noexcept{
+    return t_fiber ? t_fiber->io_errno_ : errno;
+}
+
+[[gnu::noinline]] void SetFiberErrno(int error) noexcept{
+    if(t_fiber){
+        t_fiber->io_errno_ = error;
+    }
+    errno = error;
+}
 
 static BxConfigVar<uint32_t>::ptr g_fiber_stack_size =
-    BxConfig::Lookup<uint32_t>("fiber.stack_size", 128 * 1024, "fiber stack size");
+    BxConfig::Lookup<uint32_t>("fiber.stack_size", 1024 * 1024,
+        "maximum usable fiber stack bytes, rounded up to pages (minimum 64 KiB)");
 
 // 每线程每尺寸缓存的空闲栈数上限(池化复用,免反复 mmap)
 static BxConfigVar<uint32_t>::ptr g_fiber_stack_pool =
@@ -47,9 +58,6 @@ static bool initStackPool(){
 BxFiber::BxFiber(){
     state_ = ACTIVE;
     SetCurrent(this);
-    if(getcontext(&ctx_)){
-        BRONX_ASSERT2(false, "getcontext");
-    }
     id_ = 0;
     ++s_fiber_count;
 }
@@ -57,29 +65,32 @@ BxFiber::BxFiber(){
 BxFiber::BxFiber(std::function<void()> cb, size_t stacksize)
     : id_(++s_fiber_id)
     , cb_(cb){
-    ++s_fiber_count;
     // 首次建子协程时按配置锁定栈池(池容量/保护页),只跑一次
     static bool once = initStackPool();
     (void)once;
-    stacksize_ = stacksize ? stacksize : g_fiber_stack_size->getValue();
-    stack_ = StackAllocator::Alloc(stacksize_);
-    BRONX_ASSERT2(stack_, "fiber stack alloc failed");
-    if(getcontext(&ctx_)){
-        BRONX_ASSERT2(false, "getcontext");
+    stacksize_ = StackAllocator::NormalizeSize(
+        stacksize ? stacksize : g_fiber_stack_size->getValue());
+    if(!stacksize_){
+        BRONX_ASSERT2(false, "invalid maximum fiber stack size");
+        std::abort();  // BRONX_ASSERT uses assert(), which is disabled by NDEBUG.
     }
-    // 非对称协程:不用 uc_link 自动跳转,切换全由调度器控制。
-    ctx_.uc_link = nullptr;
-    ctx_.uc_stack.ss_sp = stack_;
-    ctx_.uc_stack.ss_size = stacksize_;
-
-    makecontext(&ctx_, entryTrampoline, 0);
+    stack_ = StackAllocator::Alloc(stacksize_);
+    if(!stack_){
+        BRONX_ASSERT2(false, "fiber stack alloc failed");
+        std::abort();
+    }
+    ctx_.make(stack_, stacksize_, &entryTrampoline);
+    ++s_fiber_count;
 }
 
 BxFiber::~BxFiber(){
     --s_fiber_count;
     if(stack_){
         // 子协程:只有结束或就绪态才允许析构
-        BRONX_ASSERT(state_ == FINISHED || state_ == SUSPENDED);
+        if(state_ != FINISHED && state_ != SUSPENDED){
+            BRONX_ASSERT2(false, "cannot release an active fiber stack");
+            std::abort();
+        }
         StackAllocator::Dealloc(stack_, stacksize_);
     } else {
         // 主协程:没有 cb,应处于运行态
@@ -93,40 +104,49 @@ BxFiber::~BxFiber(){
 
 // 复用协程栈:只有非运行态才能重置
 void BxFiber::reset(std::function<void()> cb){
-    BRONX_ASSERT(stack_);
-    BRONX_ASSERT(state_ != ACTIVE);
+    if(!stack_ || state_ == ACTIVE){
+        BRONX_ASSERT2(false, "cannot reset a main or active fiber stack");
+        std::abort();
+    }
 
     cb_ = cb;
-    if(getcontext(&ctx_)){
-        BRONX_ASSERT2(false, "getcontext");
-    }
-    ctx_.uc_link = nullptr;
-    ctx_.uc_stack.ss_sp = stack_;
-    ctx_.uc_stack.ss_size = stacksize_;
+    ctx_.make(stack_, stacksize_, &entryTrampoline);
+    caller_fctx_ = nullptr;
+    finished_ = false;
+    io_errno_ = 0;
+    state_.store(SUSPENDED, std::memory_order_release);
+}
 
-    makecontext(&ctx_, &entryTrampoline, 0);
-    state_ = SUSPENDED;
+bool BxFiber::tryActivate(){
+    State expected = SUSPENDED;
+    return state_.compare_exchange_strong(expected, ACTIVE,
+                                         std::memory_order_acq_rel);
 }
 
 void BxFiber::resume(){
-    BRONX_ASSERT(state_ == SUSPENDED);
-    SetCurrent(this);
-    state_ = ACTIVE;
-    // 工作线程的调度协程就是它的主协程,子协程统一跟主协程换栈。
-    if(swapcontext(&(t_thread_fiber->ctx_), &ctx_)){
-        BRONX_ASSERT2(false, "swapcontext");
+    const bool activated = tryActivate();
+    BRONX_ASSERT(activated);
+    if(activated){
+        resumeActive();
     }
 }
 
+void BxFiber::resumeActive(){
+    BxFiber* caller = Current().get();
+    // 调用方这次往返始终在同一 worker;迁移的 yield 栈帧不得缓存 TLS 地址。
+    SetCurrent(this);
+    transfer_t transfer = BxCtx::jump(ctx_.get(), nullptr);
+    ctx_.set(transfer.fctx);
+    SetCurrent(caller);
+    // 必须先离开子协程栈并保存续点,其他 worker 才能获得执行权。
+    state_.store(finished_ ? FINISHED : SUSPENDED, std::memory_order_release);
+}
+
 void BxFiber::yield(){
-    BRONX_ASSERT(state_ == ACTIVE || state_ == FINISHED);
-    SetCurrent(t_thread_fiber.get());
-    if(state_ != FINISHED){
-        state_ = SUSPENDED;
-    }
-    if(swapcontext(&ctx_, &(t_thread_fiber->ctx_))){
-        BRONX_ASSERT2(false, "swapcontext");
-    }
+    BRONX_ASSERT(state_ == ACTIVE);
+    BRONX_ASSERT(caller_fctx_);
+    transfer_t transfer = BxCtx::jump(caller_fctx_, nullptr);
+    caller_fctx_ = transfer.fctx;
 }
 
 void BxFiber::yieldToSched(){
@@ -160,21 +180,26 @@ uint64_t BxFiber::AliveCount(){
     return s_fiber_count;
 }
 
-void BxFiber::entryTrampoline(){
+void BxFiber::entryTrampoline(transfer_t transfer){
     BxFiber::ptr cur = Current();
     BRONX_ASSERT(cur);
+    cur->caller_fctx_ = transfer.fctx;
     try{
         cur->cb_();
         cur->cb_ = nullptr;
-        cur->state_ = FINISHED;
+        cur->finished_ = true;
     } catch(std::exception& e) {
         BRONX_LOG_ERROR(g_logger) << "BxFiber Except: " << e.what()
             << " fiber_id=" << cur->getId() << std::endl
             << BacktraceToString();
+        cur->cb_ = nullptr;
+        cur->finished_ = true;
     } catch(...){
         BRONX_LOG_ERROR(g_logger) << "BxFiber Except"
             << " fiber_id=" << cur->getId() << std::endl
             << BacktraceToString();
+        cur->cb_ = nullptr;
+        cur->finished_ = true;
     }
 
     // 结束后让出。先取裸指针再 reset,否则智能指针在 yield 后无法析构。

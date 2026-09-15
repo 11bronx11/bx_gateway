@@ -288,14 +288,15 @@ void BxTcpServer::acceptLoop(BxSocket::ptr sock){
             ioworker_->post(std::bind(&BxTcpServer::serveConnection,
                         shared_from_this(), client, id));
         } else {
+            const int error = GetFiberErrno();
             // accept失败:轻量退避,防止 EMFILE/ENFILE 等持续失败时空转刷屏
             acceptErrors_.fetch_add(1);
-            if(isStop_ || draining_.load() || errno == ECANCELED || errno == EBADF){
+            if(isStop_ || draining_.load() || error == ECANCELED || error == EBADF){
                 break;
             }
             if(!isStop_){
-                BRONX_LOG_ERROR(g_logger) << "accept errno=" << errno
-                    << " errstr=" << strerror(errno)
+                BRONX_LOG_ERROR(g_logger) << "accept errno=" << error
+                    << " errstr=" << strerror(error)
                     << " (backoff " << options_.acceptErrorBackoffMs << "ms)";
                 if(options_.acceptErrorBackoffMs > 0){
                     // sleep 走 hook:协程让出,不阻塞线程

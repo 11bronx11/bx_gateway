@@ -1,4 +1,5 @@
 #include "sock_stream.h"
+#include "fiber.h"
 
 
 
@@ -22,7 +23,7 @@ BxSocketStream::~BxSocketStream(){
 int BxSocketStream::read(void* buffer, size_t length){
     if(!isConnected()){
         // 未连接:置明确 errno,保证"返回<0必有可辨原因"的契约(见 stream.h)
-        errno = ENOTCONN;
+        SetFiberErrno(ENOTCONN);
         return -1;
     }
     // 调用Socket::recv
@@ -31,7 +32,7 @@ int BxSocketStream::read(void* buffer, size_t length){
 
 int BxSocketStream::read(BxByteArray::ptr ba, size_t length){
     if(!isConnected() || !ba){
-        errno = ENOTCONN;
+        SetFiberErrno(ENOTCONN);
         return -1;
     }
     if(length == 0){
@@ -55,7 +56,7 @@ int BxSocketStream::read(BxByteArray::ptr ba, size_t length){
 // 上层 write 最底层就落到这,发送缓冲满时在这让出协程。
 int BxSocketStream::write(void* buffer, size_t length){
     if(!isConnected()){
-        errno = ENOTCONN;
+        SetFiberErrno(ENOTCONN);
         return -1;
     }
     return socket_->send(buffer, length);
@@ -63,7 +64,7 @@ int BxSocketStream::write(void* buffer, size_t length){
 
 int BxSocketStream::write(BxByteArray::ptr ba, size_t length){
     if(!isConnected() || !ba){
-        errno = ENOTCONN;
+        SetFiberErrno(ENOTCONN);
         return -1;
     }
     if(length == 0){

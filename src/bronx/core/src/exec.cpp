@@ -79,13 +79,14 @@ void BxScheduler::wakeup(){
 
 
 void BxScheduler::stop(){
+    // Stop/join is a management-thread operation. Check before derived
+    // cleanup so a worker cannot block waiting for its own consumers.
+    BRONX_ASSERT(Current() != this);
+    beforeStop();
     if(stopped()){
         return;
     }
     stopping_ = true;
-
-    // 发起 stop 的线程不能是调度线程自己
-    BRONX_ASSERT(Current() != this);
 
     for(size_t i = 0; i < threadCount_; ++i){
         wakeup();
@@ -142,12 +143,22 @@ void BxScheduler::run(){
 
                 BRONX_ASSERT(it->fiber || it->cb);
 
-                // 竞态规避:hook 的 do_io 是"先 armEvent 再 yield",高并发下事件可能
-                // 在协程 yield 之前就被别的线程触发并 post 回来,此时状态还是 ACTIVE。
-                // 直接跳过,等它下一轮再取,免得两个线程并发 resume 同一协程。
-                if(it->fiber && it->fiber->getState() == BxFiber::ACTIVE) {
-                    ++it;
-                    continue;
+                if(it->fiber){
+                    if(it->fiber->getState() == BxFiber::FINISHED){
+                        it = tasks_.erase(it);
+                        continue;
+                    }
+                    // 出队时就占用执行权;提前到达的唤醒须等旧 worker 保存完续点。
+                    if(!it->fiber->tryActivate()){
+                        // The producer may have posted just before the fiber
+                        // saved its continuation. Keep the task and keep an
+                        // idle target worker awake until that publication is
+                        // visible; otherwise a consumed ET wakeup can strand
+                        // the task indefinitely.
+                        tickle_me = true;
+                        ++it;
+                        continue;
+                    }
                 }
 
                 task = *it;
@@ -164,7 +175,7 @@ void BxScheduler::run(){
         }
 
         if(task.fiber){
-            task.fiber->resume();       // 返回即代表这轮跑完(结束或中途 yield)
+            task.fiber->resumeActive(); // 已在出队时占用,返回后才可再次调度
             --activeThreadCount_;
             if(stopping_){
                 wakeup();

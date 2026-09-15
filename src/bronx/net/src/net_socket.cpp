@@ -32,7 +32,12 @@ static BxIoManager* GetFdIOManager(int fd){
     return BxIoManager::Current();
 }
 
-static bool WaitConnectReady(int sock, uint64_t timeout_ms){
+// These helpers never yield, so any libc errno access stays on one worker.
+[[gnu::noinline]] static int GetSocketError(){
+    return is_hook_enable() ? GetFiberErrno() : errno;
+}
+
+[[gnu::noinline]] static bool WaitConnectReady(int sock, uint64_t timeout_ms){
     int timeout = -1;
     if(timeout_ms != (uint64_t)-1){
         timeout = timeout_ms > (uint64_t)INT_MAX ? INT_MAX : (int)timeout_ms;
@@ -49,20 +54,22 @@ static bool WaitConnectReady(int sock, uint64_t timeout_ms){
     } while(rt < 0 && errno == EINTR);
 
     if(rt == 0){
-        errno = ETIMEDOUT;
+        SetFiberErrno(ETIMEDOUT);
         return false;
     }
     if(rt < 0){
+        SetFiberErrno(errno);
         return false;
     }
 
     int error = 0;
     socklen_t len = sizeof(error);
     if(::getsockopt(sock, SOL_SOCKET, SO_ERROR, &error, &len)){
+        SetFiberErrno(errno);
         return false;
     }
     if(error){
-        errno = error;
+        SetFiberErrno(error);
         return false;
     }
     return true;
@@ -218,11 +225,13 @@ BxSocket::ptr BxSocket::accept(){
     BxSocket::ptr sock(new BxSocket(family_, type_, protocol_));
     int newsock = ::accept(sock_, nullptr, nullptr);
     if(newsock == -1){
-        if(errno == ECANCELED || errno == EBADF) {
+        const int error = GetSocketError();
+        if(error == ECANCELED || error == EBADF) {
             return nullptr;
         }
         BRONX_LOG_ERROR(g_logger) << "accept(" << sock_ << ") errno="
-                                  << errno << " errstr=" << strerror(errno);
+                                  << error << " errstr=" << strerror(error);
+        SetFiberErrno(error);
         return nullptr;
     }
     // 调用init初始化sock
@@ -301,31 +310,37 @@ bool BxSocket::connect(const BxAddress::ptr addr, uint64_t timeout_ms){
     if(timeout_ms == (uint64_t)-1){
         // 没有设置超时时间，直接调用connect
         if(::connect(sock_, addr->getAddr(), addr->getAddrLen())){
-            if(errno == EINPROGRESS && WaitConnectReady(sock_, timeout_ms)){
+            int error = GetSocketError();
+            if(error == EINPROGRESS && WaitConnectReady(sock_, timeout_ms)){
                 isConnected_ = true;
                 getLocalAddress();
                 getRemoteAddress();
                 return true;
             }
+            if(error == EINPROGRESS) error = GetSocketError();
             BRONX_LOG_ERROR(g_logger) << "sock=" << sock_ << " connect(" << addr->toString()
-                                      << ") error errno=" << errno << " errstr=" << strerror(errno);
+                                      << ") error errno=" << error << " errstr=" << strerror(error);
             // 调用失败时需关闭socket
             close();
+            SetFiberErrno(error);
             return false;
         }
     } else {
         // 设置了超时时间，调用connect_with_timeout
         if(::connect_with_timeout(sock_, addr->getAddr(), addr->getAddrLen(), timeout_ms)){
-            if(errno == EINPROGRESS && WaitConnectReady(sock_, timeout_ms)){
+            int error = GetSocketError();
+            if(error == EINPROGRESS && WaitConnectReady(sock_, timeout_ms)){
                 isConnected_ = true;
                 getLocalAddress();
                 getRemoteAddress();
                 return true;
             }
+            if(error == EINPROGRESS) error = GetSocketError();
             BRONX_LOG_ERROR(g_logger) << "sock=" << sock_ << " connect(" << addr->toString()
                                       << ") timeout=" << timeout_ms << " error errno="
-                                      << errno << " errstr=" << strerror(errno);
+                                      << error << " errstr=" << strerror(error);
             close();
+            SetFiberErrno(error);
             return false;
         }
     }

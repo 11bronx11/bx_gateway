@@ -5,6 +5,7 @@
 #include "log.h"
 #include "macro.h"
 #include "fd_context.h"
+#include "task_queue.h"
 
 
 static bronx::BxLogger::ptr g_logger = BRONX_LOG_NAME("system");
@@ -66,6 +67,25 @@ BxIoManager::~BxIoManager(){
     }
 }
 
+std::shared_ptr<TaskScope> BxIoManager::createTaskScope() {
+    auto scope = std::make_shared<TaskScope>(this);
+    std::lock_guard<std::mutex> lock(taskScopeMutex_);
+    taskScopes_.push_back(scope);
+    return scope;
+}
+
+void BxIoManager::beforeStop() {
+    std::vector<std::shared_ptr<TaskScope>> scopes;
+    { std::lock_guard<std::mutex> lock(taskScopeMutex_); scopes = taskScopes_; }
+    for (auto& scope : scopes) if (scope) scope->requestClose();
+    for (auto& scope : scopes) {
+        if (!scope) continue;
+        // Consumers remain scheduled until the queue is drained. This runs on
+        // the management thread; BxScheduler::stop still rejects worker calls.
+        scope->join();
+    }
+}
+
 // 只增不减:fd 直接作数组下标,新槽位建好 FdContext
 void BxIoManager::growSlots(size_t size){
     if(size <= fdContexts_.size()){
@@ -84,6 +104,7 @@ void BxIoManager::growSlots(size_t size){
 
 int BxIoManager::armEvent(int fd, Event event, std::function<void()> cb){
     if(fd < 0){
+        SetFiberErrno(EBADF);
         return -1;
     }
     FdContext* fd_ctx = nullptr;
@@ -119,10 +140,12 @@ int BxIoManager::armEvent(int fd, Event event, std::function<void()> cb){
 
     int rt = epoll_ctl(epfd_, op, fd, &epevent);
     if(rt){
+        const int error = errno;
         BRONX_LOG_ERROR(g_logger) << "epoll_ctl(" << epfd_ << ", "
                                   << op << ", " << fd << ", " << (EPOLL_EVENTS)epevent.events << "):"
-                                  << rt << " (" << errno << ") (" << strerror(errno) << ") fd_ctx->events="
+                                  << rt << " (" << error << ") (" << strerror(error) << ") fd_ctx->events="
                                   << (EPOLL_EVENTS)fd_ctx->events;
+        SetFiberErrno(error);
         return -1;
     }
 

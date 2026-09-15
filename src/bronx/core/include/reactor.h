@@ -12,6 +12,7 @@
 
 
 namespace bronx{
+class TaskScope;
 
 // I/O 协程调度器 = BxScheduler + BxTimerManager + epoll,整个 reactor 的核心。
 // 思路:等 fd 读写 = 挂起协程,事件就绪再恢复。armEvent 注册关注 -> 业务协程 yield ->
@@ -74,6 +75,7 @@ public:
     bool abortAll(int fd);
 
     static BxIoManager* Current();
+    std::shared_ptr<TaskScope> createTaskScope();
 
     // 运行状态快照(给日志/metrics 看)
     struct Stats {
@@ -96,6 +98,7 @@ public:
 
 
 protected:
+    void beforeStop() override;
     virtual void wakeup() override;      // 往 pipe 写一字节戳醒 epoll_wait
     virtual bool stopped() override;
     virtual void idle() override;        // 阻塞在 epoll_wait
@@ -112,6 +115,8 @@ private:
     std::atomic<size_t> pendingEventCount_ = {0};   // 待触发的 IO 事件数
     RWMutexType mutex_;
     std::vector<FdContext*> fdContexts_;    // 按 fd 索引
+    std::mutex taskScopeMutex_;
+    std::vector<std::shared_ptr<TaskScope>> taskScopes_;
 };
 
 
