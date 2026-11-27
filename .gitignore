@@ -45,10 +45,11 @@ Makefile
 /AGENTS.md
 /CLAUDE.md
 /other/
+/docs/archive/other/
 /.clangd
 
 # ── 测试运行产物 ─────────────────────────────────────────────
-# 可引用的测试结论写入 test/TEST_REPORT_*.md；原始本地运行输出不自动入库。
+# 历史测试报告已移入 docs/archive/；原始本地运行输出不自动入库。
 /test/k6/evidence/
 /test/gateway/validation/reports/
 

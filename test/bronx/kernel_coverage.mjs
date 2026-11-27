@@ -56,7 +56,7 @@ const audited = {
   'SAN-06': { test: 'test_fiber_sanitizer', profiles: ['asan'], arg: 'asan-io-overflow' },
   'SAN-07': { test: 'test_fiber_sanitizer', profiles: ['tsan'], arg: 'tsan-race' },
 };
-const entries = readFileSync(join(root, 'KERNEL_FRAMEWORK_COVERAGE_2026-09-20.md'), 'utf8')
+const entries = readFileSync(join(root, 'docs/archive/KERNEL_FRAMEWORK_COVERAGE_2026-09-20.md'), 'utf8')
   .split('\n').filter(line => /^\| [A-Z]+-\d+ \|/.test(line)).map(line => {
     const cells = line.split('|').slice(1, -1).map(cell => cell.trim());
     const [id, input, expected, asset] = cells;

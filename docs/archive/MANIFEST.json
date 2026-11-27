@@ -1,0 +1,774 @@
+{
+  "date": "2026-11-27",
+  "basis": "当前源码、CMake 和 Demo 管理脚本；本轮未构建、未运行服务或压测",
+  "entries": [
+    {
+      "original": "CORE_HARDENING_REPORT.md",
+      "destination": "docs/archive/CORE_HARDENING_REPORT.md",
+      "category": "archive",
+      "reason": "历史实现、回归或覆盖报告；不代表当前 checkout 已验证",
+      "sha256": "fbef53202d28ccab19083d8162967422207b6e1df22040d0c503c285f907f7c3",
+      "originally_tracked": true
+    },
+    {
+      "original": "COROUTINE_COMPARISON_SUMMARY.md",
+      "destination": "docs/archive/COROUTINE_COMPARISON_SUMMARY.md",
+      "category": "archive",
+      "reason": "协程旧对比、迁移方案或阶段报告；ucontext/共享栈/FIFO 等描述不宜当作当前实现",
+      "sha256": "4fe488765d6f82ad95cce3304379acca11a4afa13b8c0d15db16474a37b115bc",
+      "originally_tracked": true
+    },
+    {
+      "original": "COROUTINE_FCONTEXT_MIGRATION_PLAN.md",
+      "destination": "docs/archive/COROUTINE_FCONTEXT_MIGRATION_PLAN.md",
+      "category": "archive",
+      "reason": "协程旧对比、迁移方案或阶段报告；ucontext/共享栈/FIFO 等描述不宜当作当前实现",
+      "sha256": "cf603eb3e3fc1dbeb9d363bb29db24e5405f31e8e18754c8f0f4e5ff0a20c750",
+      "originally_tracked": true
+    },
+    {
+      "original": "COROUTINE_FCONTEXT_TEST_PLAN.md",
+      "destination": "docs/archive/COROUTINE_FCONTEXT_TEST_PLAN.md",
+      "category": "archive",
+      "reason": "协程旧对比、迁移方案或阶段报告；ucontext/共享栈/FIFO 等描述不宜当作当前实现",
+      "sha256": "b4c781d2a189e06f5945e0136a2ca0b8cf0ac726715126109d6d9e08ca8143b8",
+      "originally_tracked": true
+    },
+    {
+      "original": "COROUTINE_IMPL_DEEP_DIVE.md",
+      "destination": "docs/archive/COROUTINE_IMPL_DEEP_DIVE.md",
+      "category": "archive",
+      "reason": "协程旧对比、迁移方案或阶段报告；ucontext/共享栈/FIFO 等描述不宜当作当前实现",
+      "sha256": "9b9294f19b0d8b62856ae421701f1158da939f982d3f742366c463d8efda1697",
+      "originally_tracked": true
+    },
+    {
+      "original": "COROUTINE_INDUSTRY_COMPARISON.md",
+      "destination": "docs/archive/COROUTINE_INDUSTRY_COMPARISON.md",
+      "category": "archive",
+      "reason": "协程旧对比、迁移方案或阶段报告；ucontext/共享栈/FIFO 等描述不宜当作当前实现",
+      "sha256": "e5cd49f504a036837289a90936b6ea1e4552163ba88dc77364ad800b9e395619",
+      "originally_tracked": true
+    },
+    {
+      "original": "COROUTINE_KERNEL_TEST_PLAN.md",
+      "destination": "docs/archive/COROUTINE_KERNEL_TEST_PLAN.md",
+      "category": "archive",
+      "reason": "协程旧对比、迁移方案或阶段报告；ucontext/共享栈/FIFO 等描述不宜当作当前实现",
+      "sha256": "755096afcb361e2a35bfd2d8a2fa2433af0b8f22a5d16de3f5e7eb1df75f86be",
+      "originally_tracked": true
+    },
+    {
+      "original": "COROUTINE_QUICK_REF.md",
+      "destination": "docs/archive/COROUTINE_QUICK_REF.md",
+      "category": "archive",
+      "reason": "协程旧对比、迁移方案或阶段报告；ucontext/共享栈/FIFO 等描述不宜当作当前实现",
+      "sha256": "a9418bf356d4a0ee39549d090c3c60c04eaa2077eb8ae9a983235fb4165056b1",
+      "originally_tracked": true
+    },
+    {
+      "original": "COROUTINE_SCHEDULER_BASIC_TEST_REPORT.md",
+      "destination": "docs/archive/COROUTINE_SCHEDULER_BASIC_TEST_REPORT.md",
+      "category": "archive",
+      "reason": "协程旧对比、迁移方案或阶段报告；ucontext/共享栈/FIFO 等描述不宜当作当前实现",
+      "sha256": "1ceda415ca2b1f3242f8fde0a4ef2b2afb7220f8b734e569fab874fcdfb13062",
+      "originally_tracked": true
+    },
+    {
+      "original": "COROUTINE_TWO_MODES_ANALYSIS.md",
+      "destination": "docs/archive/COROUTINE_TWO_MODES_ANALYSIS.md",
+      "category": "archive",
+      "reason": "协程旧对比、迁移方案或阶段报告；ucontext/共享栈/FIFO 等描述不宜当作当前实现",
+      "sha256": "11047a27ff80d116380c56e9187d8a953e34ba8658a4650a50aec4d561ebdea3",
+      "originally_tracked": true
+    },
+    {
+      "original": "COROUTINE_UPGRADE_IMPL.md",
+      "destination": "docs/archive/COROUTINE_UPGRADE_IMPL.md",
+      "category": "archive",
+      "reason": "协程旧对比、迁移方案或阶段报告；ucontext/共享栈/FIFO 等描述不宜当作当前实现",
+      "sha256": "e6628e16cbdf7f3674dbe38f92e8fb50d714f9ebd6a7bd78e6f2faf457a836d1",
+      "originally_tracked": true
+    },
+    {
+      "original": "COROUTINE_UPGRADE_VISION.md",
+      "destination": "docs/archive/COROUTINE_UPGRADE_VISION.md",
+      "category": "archive",
+      "reason": "协程旧对比、迁移方案或阶段报告；ucontext/共享栈/FIFO 等描述不宜当作当前实现",
+      "sha256": "4213ce8940d113dc89f54f1bd6ded75e93005b699fd1d85b36df34cbcdea9510",
+      "originally_tracked": true
+    },
+    {
+      "original": "ENV_INFRA_COMPARISON.md",
+      "destination": "docs/archive/ENV_INFRA_COMPARISON.md",
+      "category": "archive",
+      "reason": "旧基础设施差距分析；部分缺失项已存在，含未经本轮复核的对比判断",
+      "sha256": "7a7164bcba5dfee5ea36aec143f7b877e62efe84bc2ee14a6eb67a29406dec3f",
+      "originally_tracked": true
+    },
+    {
+      "original": "FIBER_ERRNO_TEST_REPORT.md",
+      "destination": "docs/archive/FIBER_ERRNO_TEST_REPORT.md",
+      "category": "archive",
+      "reason": "历史实现、回归或覆盖报告；不代表当前 checkout 已验证",
+      "sha256": "c09ab6395f9662c2b364e5897d9810a4f3cf7202acca9e54944394fc5b0e80a4",
+      "originally_tracked": true
+    },
+    {
+      "original": "FIBER_STACK_CAPACITY_REPORT.md",
+      "destination": "docs/archive/FIBER_STACK_CAPACITY_REPORT.md",
+      "category": "archive",
+      "reason": "历史实现、回归或覆盖报告；不代表当前 checkout 已验证",
+      "sha256": "5dbe91b6e0df1a6b85f1eb6c94798e9161e8b45e31a514a93dd8ddfcae734122",
+      "originally_tracked": true
+    },
+    {
+      "original": "FRAMEWORK_ABSTRACTION_REPORT_2026-09-20.md",
+      "destination": "docs/archive/FRAMEWORK_ABSTRACTION_REPORT_2026-09-20.md",
+      "category": "archive",
+      "reason": "历史实现、回归或覆盖报告；不代表当前 checkout 已验证",
+      "sha256": "9d8e9693b36dc809d890ced39d56ff0099e146e3c95fb5f2c33087adeec38860",
+      "originally_tracked": true
+    },
+    {
+      "original": "FRAMEWORK_INFRASTRUCTURE_MODULES.md",
+      "destination": "docs/archive/FRAMEWORK_INFRASTRUCTURE_MODULES.md",
+      "category": "archive",
+      "reason": "旧基础设施差距分析；部分缺失项已存在，含未经本轮复核的对比判断",
+      "sha256": "4304983119299a131a782d8479ff43f00b04b569127a190827183cd5bb47fb02",
+      "originally_tracked": true
+    },
+    {
+      "original": "GW_LOGGING_GUIDE.md",
+      "destination": "docs/current/GW_LOGGING_GUIDE.md",
+      "category": "current",
+      "reason": "日志、trace 与 admin 排障手册；已对照现有入口核查",
+      "sha256": "03f86ec7797b2dbf95ce9fa450f801a3a94ac326a7d23858278c11291268f3db",
+      "originally_tracked": true
+    },
+    {
+      "original": "INFRASTRUCTURE_COMPARISON.md",
+      "destination": "docs/archive/INFRASTRUCTURE_COMPARISON.md",
+      "category": "archive",
+      "reason": "旧基础设施差距分析；部分缺失项已存在，含未经本轮复核的对比判断",
+      "sha256": "e53b494d858b73246668d9ee5c4af176d1dcf13bd56ac8d7c13904f6fd6b5ee7",
+      "originally_tracked": true
+    },
+    {
+      "original": "KERNEL_FRAMEWORK_COVERAGE_2026-09-20.md",
+      "destination": "docs/archive/KERNEL_FRAMEWORK_COVERAGE_2026-09-20.md",
+      "category": "archive",
+      "reason": "历史实现、回归或覆盖报告；不代表当前 checkout 已验证",
+      "sha256": "f8fb28c3a97d55a61c1ff39a5431d7872e059a48b43ee19285c43387fbf81b6f",
+      "originally_tracked": true
+    },
+    {
+      "original": "KERNEL_FRAMEWORK_RETEST_PLAN_2026-09-20.md",
+      "destination": "docs/archive/KERNEL_FRAMEWORK_RETEST_PLAN_2026-09-20.md",
+      "category": "archive",
+      "reason": "历史实现、回归或覆盖报告；不代表当前 checkout 已验证",
+      "sha256": "6907fabbe0ba1986fc80867519b41ca83f15fd7f16bacd030f91590bb84eb6af",
+      "originally_tracked": true
+    },
+    {
+      "original": "KERNEL_FRAMEWORK_TEST_REPORT_2026-09-20.md",
+      "destination": "docs/archive/KERNEL_FRAMEWORK_TEST_REPORT_2026-09-20.md",
+      "category": "archive",
+      "reason": "历史实现、回归或覆盖报告；不代表当前 checkout 已验证",
+      "sha256": "dfe753a671a4a81126c88c86c39181da242a5804dc729c485c166ad3cd850d15",
+      "originally_tracked": true
+    },
+    {
+      "original": "README.md",
+      "destination": "docs/archive/README_BEFORE_REORGANIZATION.md",
+      "category": "archive",
+      "reason": "整理前的完整首页；含 ucontext 旧描述、历史压测结论及旧测试索引",
+      "sha256": "74db5df112234053386d813c6e0e638e3b8a53aa2932c7c70d9a45741e63e4c0",
+      "originally_tracked": true
+    },
+    {
+      "original": "WORKER_STEALING_IMPLEMENTATION_REPORT.md",
+      "destination": "docs/archive/WORKER_STEALING_IMPLEMENTATION_REPORT.md",
+      "category": "archive",
+      "reason": "调度器阶段方案、实现记录或原型性能报告；现状以 exec.h/exec.cpp 为准",
+      "sha256": "79a33a1d353555966b741e5e626fe1fb94969856f2d7ed716521d14ec28ec180",
+      "originally_tracked": true
+    },
+    {
+      "original": "WORKER_STEALING_PERFORMANCE_REPORT.md",
+      "destination": "docs/archive/WORKER_STEALING_PERFORMANCE_REPORT.md",
+      "category": "archive",
+      "reason": "调度器阶段方案、实现记录或原型性能报告；现状以 exec.h/exec.cpp 为准",
+      "sha256": "4496ff743706a41c254ec59e8e3edca3a6c44b62eb414bc95ff0adcf905cce03",
+      "originally_tracked": true
+    },
+    {
+      "original": "WORKER_STEALING_SCHEDULER_PLAN.md",
+      "destination": "docs/archive/WORKER_STEALING_SCHEDULER_PLAN.md",
+      "category": "archive",
+      "reason": "调度器阶段方案、实现记录或原型性能报告；现状以 exec.h/exec.cpp 为准",
+      "sha256": "e927d23e6507cb751245d63e0c10c53095720fc6f92f9688e124ea53871405ac",
+      "originally_tracked": true
+    },
+    {
+      "original": "FRAMEWORK_ABSTRACTION_RESULTS_2026-09-20.json",
+      "destination": "docs/archive/FRAMEWORK_ABSTRACTION_RESULTS_2026-09-20.json",
+      "category": "archive",
+      "reason": "历史测试机器可读结果，与对应归档报告配套",
+      "sha256": "c61ba2926c419eead17eb059afc2a3c7082475c6587351d0ba3bd691c72550cb",
+      "originally_tracked": true
+    },
+    {
+      "original": "KERNEL_FRAMEWORK_COVERAGE_RESULTS_2026-09-20.json",
+      "destination": "docs/archive/KERNEL_FRAMEWORK_COVERAGE_RESULTS_2026-09-20.json",
+      "category": "archive",
+      "reason": "历史测试机器可读结果，与对应归档报告配套",
+      "sha256": "bdcf767c4360c8468bc582a6d14bf6645e7ae993ec9182a59b1e92c7261c5902",
+      "originally_tracked": true
+    },
+    {
+      "original": "other/API_GATEWAY_STUDY_GUIDE.md",
+      "destination": "docs/archive/other/API_GATEWAY_STUDY_GUIDE.md",
+      "category": "archive",
+      "reason": "原 other/ 本地历史资料；旧入口、计划、随记或重复说明，保持原忽略属性",
+      "sha256": "35462aa4c1ecb96696d293cf4c8b2a9cb1d02fe1733045d92a0282a08b74cc40",
+      "originally_tracked": false
+    },
+    {
+      "original": "other/ARC_PLAN.md",
+      "destination": "docs/archive/other/ARC_PLAN.md",
+      "category": "archive",
+      "reason": "原 other/ 本地历史资料；旧入口、计划、随记或重复说明，保持原忽略属性",
+      "sha256": "b88883631fa360cbc63ae38ba44e524327c0f619d44c2ad269d68436797051e1",
+      "originally_tracked": false
+    },
+    {
+      "original": "other/AUTH_PLAN.md",
+      "destination": "docs/archive/other/AUTH_PLAN.md",
+      "category": "archive",
+      "reason": "原 other/ 本地历史资料；旧入口、计划、随记或重复说明，保持原忽略属性",
+      "sha256": "18fbc9047925670f41115d416c4ec6b3353162a5b6a7c9b00ee31cd324b07ed9",
+      "originally_tracked": false
+    },
+    {
+      "original": "other/BRONX_ENHANCE_PLAN.md",
+      "destination": "docs/archive/other/BRONX_ENHANCE_PLAN.md",
+      "category": "archive",
+      "reason": "原 other/ 本地历史资料；旧入口、计划、随记或重复说明，保持原忽略属性",
+      "sha256": "8591c9f869f184b0d235f71a6c65a5ba81edf96a798e269cccafc10010c54c4a",
+      "originally_tracked": false
+    },
+    {
+      "original": "other/DEMO_PLAN.md",
+      "destination": "docs/archive/other/DEMO_PLAN.md",
+      "category": "archive",
+      "reason": "原 other/ 本地历史资料；旧入口、计划、随记或重复说明，保持原忽略属性",
+      "sha256": "9b0470a34e7c90385a84c0b4327f161c7c43e6027f49f2d577e85a8a9c29acef",
+      "originally_tracked": false
+    },
+    {
+      "original": "other/GATEWAY_CHAIN_PLAN.md",
+      "destination": "docs/archive/other/GATEWAY_CHAIN_PLAN.md",
+      "category": "archive",
+      "reason": "原 other/ 本地历史资料；旧入口、计划、随记或重复说明，保持原忽略属性",
+      "sha256": "4b1ef26792a3d6d9f82683c3daa3c4889647a493dd27c13ec03c70391b29d413",
+      "originally_tracked": false
+    },
+    {
+      "original": "other/GATEWAY_PLAN.md",
+      "destination": "docs/archive/other/GATEWAY_PLAN.md",
+      "category": "archive",
+      "reason": "原 other/ 本地历史资料；旧入口、计划、随记或重复说明，保持原忽略属性",
+      "sha256": "3110b0bd7db47b7543ecf23a015d05c3fcf413061661bb3af7e74b84df1e0132",
+      "originally_tracked": false
+    },
+    {
+      "original": "other/GATEWAY_PLAN_ROUND2.md",
+      "destination": "docs/archive/other/GATEWAY_PLAN_ROUND2.md",
+      "category": "archive",
+      "reason": "原 other/ 本地历史资料；旧入口、计划、随记或重复说明，保持原忽略属性",
+      "sha256": "ca8971580cfe011cd125d05db40539b4221992e0cfe61968cc7eff5125a1c85f",
+      "originally_tracked": false
+    },
+    {
+      "original": "other/GATEWAY_PLAN_ROUND3.md",
+      "destination": "docs/archive/other/GATEWAY_PLAN_ROUND3.md",
+      "category": "archive",
+      "reason": "原 other/ 本地历史资料；旧入口、计划、随记或重复说明，保持原忽略属性",
+      "sha256": "bec7f91ec71e18e955d10aeeeddf3a7337e9ca1e2bfe7447fcb62202513045c8",
+      "originally_tracked": false
+    },
+    {
+      "original": "other/HANDOFF.md",
+      "destination": "docs/archive/other/HANDOFF.md",
+      "category": "archive",
+      "reason": "原 other/ 本地历史资料；旧入口、计划、随记或重复说明，保持原忽略属性",
+      "sha256": "34dbabca33125ea771241d63fba8afda07e1c1d2a8dcdc278d74e0601ee4b8e4",
+      "originally_tracked": false
+    },
+    {
+      "original": "other/HARDENING_PLAN.md",
+      "destination": "docs/archive/other/HARDENING_PLAN.md",
+      "category": "archive",
+      "reason": "原 other/ 本地历史资料；旧入口、计划、随记或重复说明，保持原忽略属性",
+      "sha256": "a364882dec9b9b1bcb66c0c9e5e8ec53b92e89f889de63204aa79175d56322c8",
+      "originally_tracked": false
+    },
+    {
+      "original": "other/IPBAN_LINK_PLAN.md",
+      "destination": "docs/archive/other/IPBAN_LINK_PLAN.md",
+      "category": "archive",
+      "reason": "原 other/ 本地历史资料；旧入口、计划、随记或重复说明，保持原忽略属性",
+      "sha256": "a491b0c4e7d2ac51976f7d5baff81663fe2a02c30fecaade3253691eae7392f8",
+      "originally_tracked": false
+    },
+    {
+      "original": "other/IPBAN_STUDY_GUIDE.md",
+      "destination": "docs/archive/other/IPBAN_STUDY_GUIDE.md",
+      "category": "archive",
+      "reason": "原 other/ 本地历史资料；旧入口、计划、随记或重复说明，保持原忽略属性",
+      "sha256": "4e45286381ba9bba77fa476ba8fd52e57458642285148ae2148330ea0d8a2ec2",
+      "originally_tracked": false
+    },
+    {
+      "original": "other/METRICS_PLAN.md",
+      "destination": "docs/archive/other/METRICS_PLAN.md",
+      "category": "archive",
+      "reason": "原 other/ 本地历史资料；旧入口、计划、随记或重复说明，保持原忽略属性",
+      "sha256": "592090fbebde595772d35c43005d287e70ea9f0922860da0daf3f6407c464a56",
+      "originally_tracked": false
+    },
+    {
+      "original": "other/NEXT_SESSION_PROJECT_INDEX.md",
+      "destination": "docs/archive/other/NEXT_SESSION_PROJECT_INDEX.md",
+      "category": "archive",
+      "reason": "原 other/ 本地历史资料；旧入口、计划、随记或重复说明，保持原忽略属性",
+      "sha256": "cafba1e6f08765cd1e8fe913bfbb8d5af48df9100802f8739b147bfdde3b5801",
+      "originally_tracked": false
+    },
+    {
+      "original": "other/POOL_DESIGN.md",
+      "destination": "docs/archive/other/POOL_DESIGN.md",
+      "category": "archive",
+      "reason": "原 other/ 本地历史资料；旧入口、计划、随记或重复说明，保持原忽略属性",
+      "sha256": "84e60603f70db50caf3fad3f4940f0372b8c144388439704a8d9a0c95e3988f2",
+      "originally_tracked": false
+    },
+    {
+      "original": "other/PROJECT_OVERVIEW.md",
+      "destination": "docs/archive/other/PROJECT_OVERVIEW.md",
+      "category": "archive",
+      "reason": "原 other/ 本地历史资料；旧入口、计划、随记或重复说明，保持原忽略属性",
+      "sha256": "b2a63fcec4f8a91710f77459b639dc88a01bd799f82f311db230278ec25c6c72",
+      "originally_tracked": false
+    },
+    {
+      "original": "other/README.md",
+      "destination": "docs/archive/other/README.md",
+      "category": "archive",
+      "reason": "原 other/ 本地历史资料；旧入口、计划、随记或重复说明，保持原忽略属性",
+      "sha256": "d17ffc2808c1078d59f062bacc2beed044395280ec79c5592e1bd9d57cf7fcdf",
+      "originally_tracked": false
+    },
+    {
+      "original": "other/README1.md",
+      "destination": "docs/archive/other/README1.md",
+      "category": "archive",
+      "reason": "原 other/ 本地历史资料；旧入口、计划、随记或重复说明，保持原忽略属性",
+      "sha256": "3d5b31f91aa00731351177f3e318855a368446ae241e24e246c6360b1084ac7d",
+      "originally_tracked": false
+    },
+    {
+      "original": "other/SYLAR_TO_BRONX.md",
+      "destination": "docs/archive/other/SYLAR_TO_BRONX.md",
+      "category": "archive",
+      "reason": "原 other/ 本地历史资料；旧入口、计划、随记或重复说明，保持原忽略属性",
+      "sha256": "07550b2df296b2c06fdc634aa025e377c5d5a36dc5f8891430525760b4af2899",
+      "originally_tracked": false
+    },
+    {
+      "original": "other/TEST_DESIGN.md",
+      "destination": "docs/archive/other/TEST_DESIGN.md",
+      "category": "archive",
+      "reason": "原 other/ 本地历史资料；旧入口、计划、随记或重复说明，保持原忽略属性",
+      "sha256": "d7263cbbaf1d37cbfcc071562ed53a71a179c01022f4a796b34e461f8862abb7",
+      "originally_tracked": false
+    },
+    {
+      "original": "other/TRACE.md",
+      "destination": "docs/archive/other/TRACE.md",
+      "category": "archive",
+      "reason": "原 other/ 本地历史资料；旧入口、计划、随记或重复说明，保持原忽略属性",
+      "sha256": "9cc0046509dcaa09de708ba520a94640e651086a3435bbb1040bdb864ac27133",
+      "originally_tracked": false
+    },
+    {
+      "original": "other/UPSTREAM_PLAN.md",
+      "destination": "docs/archive/other/UPSTREAM_PLAN.md",
+      "category": "archive",
+      "reason": "原 other/ 本地历史资料；旧入口、计划、随记或重复说明，保持原忽略属性",
+      "sha256": "b4c6ed4c02d94cffd83b6ede1543e4fb2f9c3fd832c0f915175e33bb834c6d84",
+      "originally_tracked": false
+    },
+    {
+      "original": "other/a.pdf",
+      "destination": "docs/archive/other/a.pdf",
+      "category": "archive",
+      "reason": "原 other/ 本地历史资料；旧入口、计划、随记或重复说明，保持原忽略属性",
+      "sha256": "c43a303f3db13e4167723f68c115e675f2bf9b44f307319a1cd541b80b7b4b52",
+      "originally_tracked": false
+    },
+    {
+      "original": "other/aaaa.txt",
+      "destination": "docs/archive/other/aaaa.txt",
+      "category": "archive",
+      "reason": "原 other/ 本地历史资料；旧入口、计划、随记或重复说明，保持原忽略属性",
+      "sha256": "e4a8f7c975bb84ddac65dfef1e8971de389745e232bbf2b136a4bce16c56b578",
+      "originally_tracked": false
+    },
+    {
+      "original": "other/bbb.md",
+      "destination": "docs/archive/other/bbb.md",
+      "category": "archive",
+      "reason": "原 other/ 本地历史资料；旧入口、计划、随记或重复说明，保持原忽略属性",
+      "sha256": "f80a891f083fe7cd7730423959ca6a53aaabd5957d5407f384d0d36a2dd74972",
+      "originally_tracked": false
+    },
+    {
+      "original": "other/fenxi.md",
+      "destination": "docs/archive/other/fenxi.md",
+      "category": "archive",
+      "reason": "原 other/ 本地历史资料；旧入口、计划、随记或重复说明，保持原忽略属性",
+      "sha256": "4c08f07cb5b488f201663b8b6d8ae4a80adee73d811cfec42d88088a08ee781f",
+      "originally_tracked": false
+    },
+    {
+      "original": "other/goal.md",
+      "destination": "docs/archive/other/goal.md",
+      "category": "archive",
+      "reason": "原 other/ 本地历史资料；旧入口、计划、随记或重复说明，保持原忽略属性",
+      "sha256": "8017567940dfe7020a3848aeba317104faffbe768cd24067013328fa3813ad3e",
+      "originally_tracked": false
+    },
+    {
+      "original": "other/hand.md",
+      "destination": "docs/archive/other/hand.md",
+      "category": "archive",
+      "reason": "原 other/ 本地历史资料；旧入口、计划、随记或重复说明，保持原忽略属性",
+      "sha256": "58c82ce65925dcc623697b6fc245932e9d83ae2956670460034ea4d1cb29fc5c",
+      "originally_tracked": false
+    },
+    {
+      "original": "other/ipban-admin-bugfix.plan.md",
+      "destination": "docs/archive/other/ipban-admin-bugfix.plan.md",
+      "category": "archive",
+      "reason": "原 other/ 本地历史资料；旧入口、计划、随记或重复说明，保持原忽略属性",
+      "sha256": "a12c2937b7ada5f223d85c8f4123156cd9514c2e4cf3518019cbaac664d53d0a",
+      "originally_tracked": false
+    },
+    {
+      "original": "other/ipban-report-waf.plan.md",
+      "destination": "docs/archive/other/ipban-report-waf.plan.md",
+      "category": "archive",
+      "reason": "原 other/ 本地历史资料；旧入口、计划、随记或重复说明，保持原忽略属性",
+      "sha256": "d0f53bfb35849694068057b8d228ee3609cc64fd86a1735b622c22c5faf4d5c0",
+      "originally_tracked": false
+    },
+    {
+      "original": "other/让.md",
+      "destination": "docs/archive/other/让.md",
+      "category": "archive",
+      "reason": "原 other/ 本地历史资料；旧入口、计划、随记或重复说明，保持原忽略属性",
+      "sha256": "1a8018c8c38886c1520bc832bd0a6ab8ab07c6a9cc79f07ae58b84378e678716",
+      "originally_tracked": false
+    },
+    {
+      "original": "test/TEST_MAP.md",
+      "destination": "docs/archive/test/TEST_MAP.md",
+      "category": "archive",
+      "reason": "旧测试索引、范围或结果；掺有已过期的压测/浸泡/通过数",
+      "sha256": "09840c4f72b813ee3dea8d3248e931f4a884c4d62a8dc228420100299492b4d5",
+      "originally_tracked": true
+    },
+    {
+      "original": "test/TEST_REPORT.md",
+      "destination": "docs/archive/test/TEST_REPORT.md",
+      "category": "archive",
+      "reason": "旧测试索引、范围或结果；掺有已过期的压测/浸泡/通过数",
+      "sha256": "520639edee9d66b3105a362097a1445f743dcc36a1687f3d850b351db78a3c9b",
+      "originally_tracked": true
+    },
+    {
+      "original": "test/TEST_REPORT_2026-07-22_FUZZ.md",
+      "destination": "docs/archive/test/TEST_REPORT_2026-07-22_FUZZ.md",
+      "category": "archive",
+      "reason": "旧测试索引、范围或结果；掺有已过期的压测/浸泡/通过数",
+      "sha256": "75ea574c522a79d1915c750585052f5b600dac09c2da6d8a68c2956afb80dbd4",
+      "originally_tracked": true
+    },
+    {
+      "original": "test/TEST_REPORT_2026-07-22_K6.md",
+      "destination": "docs/archive/test/TEST_REPORT_2026-07-22_K6.md",
+      "category": "archive",
+      "reason": "旧测试索引、范围或结果；掺有已过期的压测/浸泡/通过数",
+      "sha256": "5551e0157ede56e398a81fd01477363b175406ca25f6303d80435108f2e4e09c",
+      "originally_tracked": true
+    },
+    {
+      "original": "test/TEST_REPORT_2026-07-22_LOADFAULT.md",
+      "destination": "docs/archive/test/TEST_REPORT_2026-07-22_LOADFAULT.md",
+      "category": "archive",
+      "reason": "旧测试索引、范围或结果；掺有已过期的压测/浸泡/通过数",
+      "sha256": "db4910c63b28312660c0447d070902afbf8b4e1a4aa38a8d5e9977745e549296",
+      "originally_tracked": true
+    },
+    {
+      "original": "test/TEST_REPORT_2026-07-22_SOAK.md",
+      "destination": "docs/archive/test/TEST_REPORT_2026-07-22_SOAK.md",
+      "category": "archive",
+      "reason": "旧测试索引、范围或结果；掺有已过期的压测/浸泡/通过数",
+      "sha256": "99278d48c7f58c45eff6edc789abb82528af856ca434acd1be01e1542e4b1ddf",
+      "originally_tracked": true
+    },
+    {
+      "original": "test/TEST_SCOPE.md",
+      "destination": "docs/archive/test/TEST_SCOPE.md",
+      "category": "archive",
+      "reason": "旧测试索引、范围或结果；掺有已过期的压测/浸泡/通过数",
+      "sha256": "8c002dffd6636607a5cc5aa3dcb71c790944da9fae23e53a324f1578719b4b36",
+      "originally_tracked": true
+    },
+    {
+      "original": "test/bronx/LIFECYCLE_VALIDATION.md",
+      "destination": "docs/archive/test/bronx/LIFECYCLE_VALIDATION.md",
+      "category": "archive",
+      "reason": "2026-09-15 生命周期修复与执行记录；测试代码继续保留",
+      "sha256": "db932b4b531b01f457b481d51061bdcfe9859d89587a0f1c344bf2d3386ada9d",
+      "originally_tracked": true
+    },
+    {
+      "original": "benchmark/api_gateway_comparison/capacity_2c2g/README.md",
+      "destination": "docs/archive/benchmark/api_gateway_comparison/capacity_2c2g/README.md",
+      "category": "archive",
+      "reason": "已停用的网关对比/容量压测说明；原工具路径见文档原路径",
+      "sha256": "3b055fcbf33276a41dd6cf8ff9797d18f9b91c722879b332a100d6c7346efe9d",
+      "originally_tracked": true
+    },
+    {
+      "original": "benchmark/api_gateway_comparison/repro/README.md",
+      "destination": "docs/archive/benchmark/api_gateway_comparison/repro/README.md",
+      "category": "archive",
+      "reason": "已停用的网关对比/容量压测说明；原工具路径见文档原路径",
+      "sha256": "69c33c85ee66739e7ea136bec70370cd14b8ff9b666abb6e852390c8d2a95380",
+      "originally_tracked": true
+    },
+    {
+      "original": "test/bronx/scheduler_perf/README.md",
+      "destination": "docs/archive/test/bronx/scheduler_perf/README.md",
+      "category": "archive",
+      "reason": "旧调度器性能实验说明；不作为当前调度器性能结论",
+      "sha256": "09001de17c8a52da16bdc75bf5daa0a87cac14437a50a3079cb01d7b206aa9cc",
+      "originally_tracked": true
+    },
+    {
+      "original": "test/bronx/scheduler_perf/results/cancel-before.json",
+      "destination": "docs/archive/test/bronx/scheduler_perf/results/cancel-before.json",
+      "category": "archive",
+      "reason": "旧调度器实验的摘要、原始采样或机器可读结果",
+      "sha256": "4d1413cd73b11b30a756051f1f22ca429b5c3164e9112cc4ab08cde7ef8f6607",
+      "originally_tracked": true
+    },
+    {
+      "original": "test/bronx/scheduler_perf/results/checks.json",
+      "destination": "docs/archive/test/bronx/scheduler_perf/results/checks.json",
+      "category": "archive",
+      "reason": "旧调度器实验的摘要、原始采样或机器可读结果",
+      "sha256": "b56f9d38bd5ff7b6d38358f05ac22267d3f2e241980af9e595f9821fc77202b7",
+      "originally_tracked": true
+    },
+    {
+      "original": "test/bronx/scheduler_perf/results/exploratory/environment.json",
+      "destination": "docs/archive/test/bronx/scheduler_perf/results/exploratory/environment.json",
+      "category": "archive",
+      "reason": "旧调度器实验的摘要、原始采样或机器可读结果",
+      "sha256": "86d0c66c20cd1477fcaf38b84a1731281f110d6cf0efad37e0f6d0cfdde7499e",
+      "originally_tracked": true
+    },
+    {
+      "original": "test/bronx/scheduler_perf/results/exploratory/raw.jsonl",
+      "destination": "docs/archive/test/bronx/scheduler_perf/results/exploratory/raw.jsonl",
+      "category": "archive",
+      "reason": "旧调度器实验的摘要、原始采样或机器可读结果",
+      "sha256": "8a2eae0401192c3a4de5fa27b8c17a8ffc9b856329c4074598f14bb2831b714d",
+      "originally_tracked": true
+    },
+    {
+      "original": "test/bronx/scheduler_perf/results/exploratory/summary.json",
+      "destination": "docs/archive/test/bronx/scheduler_perf/results/exploratory/summary.json",
+      "category": "archive",
+      "reason": "旧调度器实验的摘要、原始采样或机器可读结果",
+      "sha256": "59f986efa92e3e73ef043a0f3555c38ff82c5701715a5a53ec2881e555e4706b",
+      "originally_tracked": true
+    },
+    {
+      "original": "test/bronx/scheduler_perf/results/exploratory/summary.md",
+      "destination": "docs/archive/test/bronx/scheduler_perf/results/exploratory/summary.md",
+      "category": "archive",
+      "reason": "旧调度器实验的摘要、原始采样或机器可读结果",
+      "sha256": "aecb6698f4f2c6097bd3a035e236b1483b21b1c4af98990fac5e14686e90a5c0",
+      "originally_tracked": true
+    },
+    {
+      "original": "test/bronx/scheduler_perf/results/extended/environment.json",
+      "destination": "docs/archive/test/bronx/scheduler_perf/results/extended/environment.json",
+      "category": "archive",
+      "reason": "旧调度器实验的摘要、原始采样或机器可读结果",
+      "sha256": "206d7e81a83dc6924eafd57a3f2e2623b798e152ea4439916a6e0f55a34de0f9",
+      "originally_tracked": true
+    },
+    {
+      "original": "test/bronx/scheduler_perf/results/extended/raw.jsonl",
+      "destination": "docs/archive/test/bronx/scheduler_perf/results/extended/raw.jsonl",
+      "category": "archive",
+      "reason": "旧调度器实验的摘要、原始采样或机器可读结果",
+      "sha256": "921c65f0196d0239772a9c61dce55604b582c178a377b2a2740eb1152ae8d0ce",
+      "originally_tracked": true
+    },
+    {
+      "original": "test/bronx/scheduler_perf/results/extended/summary.json",
+      "destination": "docs/archive/test/bronx/scheduler_perf/results/extended/summary.json",
+      "category": "archive",
+      "reason": "旧调度器实验的摘要、原始采样或机器可读结果",
+      "sha256": "8e5792a74497c4c0c78fea58a84de5d5f80b399dfc238cc56750bc4ca46de267",
+      "originally_tracked": true
+    },
+    {
+      "original": "test/bronx/scheduler_perf/results/extended/summary.md",
+      "destination": "docs/archive/test/bronx/scheduler_perf/results/extended/summary.md",
+      "category": "archive",
+      "reason": "旧调度器实验的摘要、原始采样或机器可读结果",
+      "sha256": "11088e3225a8fc68c0d48b6d85f7903b91c43ab052bb1a4c30a3ed88c06d7366",
+      "originally_tracked": true
+    },
+    {
+      "original": "test/bronx/scheduler_perf/results/fixed-checks.json",
+      "destination": "docs/archive/test/bronx/scheduler_perf/results/fixed-checks.json",
+      "category": "archive",
+      "reason": "旧调度器实验的摘要、原始采样或机器可读结果",
+      "sha256": "22edb86508a4cba15406aff68c11c12b912dd26412cdfe263fb570bec59d022e",
+      "originally_tracked": true
+    },
+    {
+      "original": "test/bronx/scheduler_perf/results/fixed-extended/environment.json",
+      "destination": "docs/archive/test/bronx/scheduler_perf/results/fixed-extended/environment.json",
+      "category": "archive",
+      "reason": "旧调度器实验的摘要、原始采样或机器可读结果",
+      "sha256": "4ceb195d828ae4c37ca1bd1b45d45f0e1cb6a0a6992284afd4291772f2d295e8",
+      "originally_tracked": true
+    },
+    {
+      "original": "test/bronx/scheduler_perf/results/fixed-extended/raw.jsonl",
+      "destination": "docs/archive/test/bronx/scheduler_perf/results/fixed-extended/raw.jsonl",
+      "category": "archive",
+      "reason": "旧调度器实验的摘要、原始采样或机器可读结果",
+      "sha256": "caee05e44323171258a359698af3477a3df83a167e6bbd7523d718bdd914aa1d",
+      "originally_tracked": true
+    },
+    {
+      "original": "test/bronx/scheduler_perf/results/fixed-extended/summary.json",
+      "destination": "docs/archive/test/bronx/scheduler_perf/results/fixed-extended/summary.json",
+      "category": "archive",
+      "reason": "旧调度器实验的摘要、原始采样或机器可读结果",
+      "sha256": "e5d7c5d128b0bf6b45e3d4597d7478b75d77cebe0bb2ab9d3816acf55bc894ed",
+      "originally_tracked": true
+    },
+    {
+      "original": "test/bronx/scheduler_perf/results/fixed-extended/summary.md",
+      "destination": "docs/archive/test/bronx/scheduler_perf/results/fixed-extended/summary.md",
+      "category": "archive",
+      "reason": "旧调度器实验的摘要、原始采样或机器可读结果",
+      "sha256": "ab79f017df3b5eed7201d9f4f3f43401a7e0b2365ccb27ef395a979b36c2f743",
+      "originally_tracked": true
+    },
+    {
+      "original": "test/bronx/scheduler_perf/results/fixed-targeted-checks.json",
+      "destination": "docs/archive/test/bronx/scheduler_perf/results/fixed-targeted-checks.json",
+      "category": "archive",
+      "reason": "旧调度器实验的摘要、原始采样或机器可读结果",
+      "sha256": "2ca4e5c56c44427453c58bb20f78942ec849c931ae185562a6d89b14ba600f6b",
+      "originally_tracked": true
+    },
+    {
+      "original": "test/bronx/scheduler_perf/results/fixed-targeted-extended/environment.json",
+      "destination": "docs/archive/test/bronx/scheduler_perf/results/fixed-targeted-extended/environment.json",
+      "category": "archive",
+      "reason": "旧调度器实验的摘要、原始采样或机器可读结果",
+      "sha256": "dfcec2b49dbb94d73d97c23e459ce734fc011f7df5972a87c933b71a501f18ad",
+      "originally_tracked": true
+    },
+    {
+      "original": "test/bronx/scheduler_perf/results/fixed-targeted-extended/raw.jsonl",
+      "destination": "docs/archive/test/bronx/scheduler_perf/results/fixed-targeted-extended/raw.jsonl",
+      "category": "archive",
+      "reason": "旧调度器实验的摘要、原始采样或机器可读结果",
+      "sha256": "32da8b0d13aa401c87b22abc38c83b2aed4679b10af93218818dbdb1c490e272",
+      "originally_tracked": true
+    },
+    {
+      "original": "test/bronx/scheduler_perf/results/fixed-targeted-extended/summary.json",
+      "destination": "docs/archive/test/bronx/scheduler_perf/results/fixed-targeted-extended/summary.json",
+      "category": "archive",
+      "reason": "旧调度器实验的摘要、原始采样或机器可读结果",
+      "sha256": "7979f13d0ca39b20c410f63a401080f96b803e2d42e705c76e3637db44da205b",
+      "originally_tracked": true
+    },
+    {
+      "original": "test/bronx/scheduler_perf/results/fixed-targeted-extended/summary.md",
+      "destination": "docs/archive/test/bronx/scheduler_perf/results/fixed-targeted-extended/summary.md",
+      "category": "archive",
+      "reason": "旧调度器实验的摘要、原始采样或机器可读结果",
+      "sha256": "ecdd61430ebfc2e7703d08581ef68638c96ddaf2fdde4817c74f69d08db595b7",
+      "originally_tracked": true
+    },
+    {
+      "original": "test/bronx/scheduler_perf/results/lifo-fairness-control.json",
+      "destination": "docs/archive/test/bronx/scheduler_perf/results/lifo-fairness-control.json",
+      "category": "archive",
+      "reason": "旧调度器实验的摘要、原始采样或机器可读结果",
+      "sha256": "c7f586574d1c33ffca32c46f0bb5f3c9c02020b3d65f90cc113b5a0f2d577b21",
+      "originally_tracked": true
+    },
+    {
+      "original": "test/bronx/scheduler_perf/results/lifo-fairness-targeted-control.json",
+      "destination": "docs/archive/test/bronx/scheduler_perf/results/lifo-fairness-targeted-control.json",
+      "category": "archive",
+      "reason": "旧调度器实验的摘要、原始采样或机器可读结果",
+      "sha256": "7d83ed3af473b15936743d3d6dfd8b3e0c597b91585c0d81df41ecf793fbfb8d",
+      "originally_tracked": true
+    },
+    {
+      "original": "test/bronx/scheduler_perf/results/migration-stages-launch-error.json",
+      "destination": "docs/archive/test/bronx/scheduler_perf/results/migration-stages-launch-error.json",
+      "category": "archive",
+      "reason": "旧调度器实验的摘要、原始采样或机器可读结果",
+      "sha256": "b1e400424bfc10770a7f334a41aa7567233bc9fe96ac7f4acee2aa90d4061c0e",
+      "originally_tracked": true
+    },
+    {
+      "original": "test/bronx/scheduler_perf/results/migration-stages.json",
+      "destination": "docs/archive/test/bronx/scheduler_perf/results/migration-stages.json",
+      "category": "archive",
+      "reason": "旧调度器实验的摘要、原始采样或机器可读结果",
+      "sha256": "3049dc4518bfe2ac145b2465fab7b628304d617c9733b93885d34bfac78e9506",
+      "originally_tracked": true
+    },
+    {
+      "original": "demo/README.md",
+      "destination": "docs/current/DEMO.md",
+      "category": "current",
+      "reason": "隔离 Demo 操作手册；已核对管理脚本，历史主机版本描述将标注",
+      "sha256": "ac65fbde2b7b575f3c229e5b43ae7297017c77dd30b0cbcd553d977c74c1c896",
+      "originally_tracked": true
+    }
+  ]
+}
