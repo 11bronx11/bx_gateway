@@ -11,6 +11,7 @@
 // 用例索引见 main() 末尾。
 
 #include "net_socket.h"
+#include "scheduler_test_mode.h"
 #include "endpoint.h"
 #include "reactor.h"
 #include "log.h"
@@ -33,8 +34,8 @@
 #include <atomic>
 
 static bronx::BxLogger::ptr g_logger = BRONX_LOG_ROOT();
-static int g_failed = 0;
-static int g_checks = 0;
+static std::atomic<int> g_failed{0};
+static std::atomic<int> g_checks{0};
 
 #define EXPECT(expr)                                                          \
     do {                                                                      \
@@ -474,7 +475,7 @@ static void test_timeout(){
 
     std::atomic<bool> done{false};
     {
-        bronx::BxIoManager iom(1, "timeout-test");
+        bronx::BxIoManager iom(1, "timeout-test", false, bronx_test::schedulerMode());
         iom.post([&](){
             auto s = bronx::BxSocket::MakeTcpSocket();
             auto a = bronx::BxIpAddress::Create("127.0.0.1", 0);
@@ -890,7 +891,7 @@ static void test_cancel(){
 
     {
         // 多 worker：验证 cancel 在多线程 BxIoManager 下也能正确唤醒并干净退出
-        bronx::BxIoManager iom(2, "cancel-test");
+        bronx::BxIoManager iom(2, "cancel-test", false, bronx_test::schedulerMode());
 
         iom.post([&](){
             auto s = bronx::BxSocket::MakeTcpSocket(); // m_sock == -1

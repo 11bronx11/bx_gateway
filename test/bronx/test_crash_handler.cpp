@@ -3,6 +3,7 @@
 // ② BxThread 里读回 sigaltstack, 确认 per-thread altstack 已安装
 #include "crash.h"
 #include "thread.h"
+#include "fiber_sanitizer.h"
 #include "test_util.h"
 #include <signal.h>
 #include <sys/wait.h>
@@ -23,7 +24,8 @@ static std::string readFile(const char* path) {
 
 // 装 handler → fork → 子进程 raise SIGABRT → 父进程检查 crash 文件内容
 static void test_crash_writes_file() {
-    const char* tmp = "/tmp/bronx_test_crash.log";
+    const std::string path = "/tmp/bronx_test_crash_" + std::to_string(getpid()) + ".log";
+    const char* tmp = path.c_str();
     unlink(tmp);
 
     pid_t pid = fork();
@@ -64,7 +66,20 @@ static void test_worker_thread_has_altstack() {
 }
 
 int main() {
+#if BRONX_ASAN || BRONX_TSAN
+    struct sigaction before{}, after{};
+    stack_t beforeStack{}, afterStack{};
+    TEST_CHECK_EQ(sigaction(SIGSEGV, nullptr, &before), 0);
+    TEST_CHECK_EQ(sigaltstack(nullptr, &beforeStack), 0);
+    TEST_CHECK(!bronx::installCrashHandler(nullptr));
+    TEST_CHECK_EQ(sigaction(SIGSEGV, nullptr, &after), 0);
+    TEST_CHECK_EQ(sigaltstack(nullptr, &afterStack), 0);
+    TEST_CHECK(before.sa_sigaction == after.sa_sigaction && before.sa_flags == after.sa_flags);
+    TEST_CHECK(beforeStack.ss_sp == afterStack.ss_sp && beforeStack.ss_size == afterStack.ss_size
+               && beforeStack.ss_flags == afterStack.ss_flags);
+#else
     test_crash_writes_file();
+#endif
     test_worker_thread_has_altstack();
     return TEST_SUMMARY();
 }

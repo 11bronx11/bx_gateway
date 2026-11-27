@@ -4,6 +4,7 @@
 // 可以在任意点让出(yield)、之后再切回来(resume)继续跑。
 
 #include "ctx.h"
+#include "fiber_sanitizer.h"
 #include <atomic>
 #include <memory>
 #include <functional>
@@ -38,6 +39,7 @@ public:
     ~BxFiber();
 
     // 复用已结束(FINISHED)的协程对象跑新函数,省掉重新分配栈。
+    // Also accepts a never-started Fiber. Suspended live frames cannot be reset.
     // 调用方须排除并发 resume/reset;运行态禁止重建或释放栈。
     void reset(std::function<void()> cb);
 
@@ -79,6 +81,8 @@ private:
     void* stack_ = nullptr;
     std::function<void()> cb_;
     fcontext_t caller_fctx_ = nullptr;
+    BxFiber* caller_ = nullptr;
+    [[no_unique_address]] detail::FiberSanitizer sanitizer_;
 };
 
 }

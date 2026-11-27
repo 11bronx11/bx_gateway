@@ -2,6 +2,7 @@
 // 覆盖：basic submit / stats / queue full / drain / offload(int) /
 //       offload(void) / exception传播 / inline降级 / 并发offload
 #include "test_util.h"
+#include "scheduler_test_mode.h"
 #include "cpu_pool.h"
 #include "offload.h"
 #include "reactor.h"
@@ -93,7 +94,7 @@ static void test_offload_int() {
 
     int result = 0;
     {
-        bronx::BxIoManager iom(1, "offload-int");
+        bronx::BxIoManager iom(1, "offload-int", false, bronx_test::schedulerMode());
         iom.post([&result]{
             result = bronx::offload([]{
                 std::this_thread::sleep_for(std::chrono::milliseconds(5));
@@ -111,7 +112,7 @@ static void test_offload_void() {
 
     std::atomic<bool> ran{false};
     {
-        bronx::BxIoManager iom(1, "offload-void");
+        bronx::BxIoManager iom(1, "offload-void", false, bronx_test::schedulerMode());
         iom.post([&ran]{
             bronx::offload([]{
                 std::this_thread::sleep_for(std::chrono::milliseconds(5));
@@ -129,7 +130,7 @@ static void test_offload_exception() {
 
     bool caught = false;
     {
-        bronx::BxIoManager iom(1, "offload-exc");
+        bronx::BxIoManager iom(1, "offload-exc", false, bronx_test::schedulerMode());
         iom.post([&caught]{
             try {
                 bronx::offload([]{
@@ -160,7 +161,7 @@ static void test_offload_concurrent() {
 
     std::atomic<int> total{0};
     {
-        bronx::BxIoManager iom(2, "offload-concurrent");
+        bronx::BxIoManager iom(2, "offload-concurrent", false, bronx_test::schedulerMode());
         for (int i = 0; i < 8; ++i) {
             iom.post([&total, i]{
                 int r = bronx::offload([i]{ return i * i; });
@@ -204,7 +205,7 @@ static void test_offload_default_reset_race() {
     std::atomic<int> entered{0};
     std::atomic<int> total{0};
     {
-        bronx::BxIoManager iom(2, "offload-reset");
+        bronx::BxIoManager iom(2, "offload-reset", false, bronx_test::schedulerMode());
         for (int i = 0; i < 16; ++i) {
             iom.post([&]{
                 entered.fetch_add(1, std::memory_order_relaxed);
@@ -359,7 +360,7 @@ static void test_offload_move_only_types() {
 
     int value = 0;
     {
-        bronx::BxIoManager iom(1, "offload-move");
+        bronx::BxIoManager iom(1, "offload-move", false, bronx_test::schedulerMode());
         iom.post([&]{
             auto captured = std::make_unique<int>(17);
             auto result = bronx::offload([p = std::move(captured)]() mutable {
@@ -387,7 +388,7 @@ static void test_offload_non_default_return() {
 
     int value = 0;
     {
-        bronx::BxIoManager iom(1, "offload-nodefault");
+        bronx::BxIoManager iom(1, "offload-nodefault", false, bronx_test::schedulerMode());
         iom.post([&]{
             NoDefault r = bronx::offload([]{ return NoDefault(23); });
             value = r.value;
@@ -403,7 +404,7 @@ static void test_offload_fast_completion_race() {
 
     std::atomic<int> total{0};
     {
-        bronx::BxIoManager iom(2, "offload-fast");
+        bronx::BxIoManager iom(2, "offload-fast", false, bronx_test::schedulerMode());
         for (int i = 0; i < 200; ++i) {
             iom.post([&]{
                 int r = bronx::offload([]{ return 1; });
@@ -426,7 +427,7 @@ static void test_offload_wait_cancel_safe() {
     std::atomic<bool> fiber_done{false};
 
     {
-        bronx::BxIoManager iom(1, "offload-cancel");
+        bronx::BxIoManager iom(1, "offload-cancel", false, bronx_test::schedulerMode());
         g_cancel_iom = &iom;
         bronx::detail::SetOffloadWaitObserverForTest(cancel_offload_wait_fd_for_test);
         iom.post([&]{

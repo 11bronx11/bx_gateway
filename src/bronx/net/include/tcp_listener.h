@@ -8,6 +8,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <mutex>
+#include <exception>
 #include "net_socket.h"
 #include "reactor.h"
 #include "endpoint.h"
@@ -23,7 +24,7 @@ struct TcpServerStats {
     uint64_t acceptedTotal     = 0;   // 累计 accept 成功数
     uint64_t closedTotal       = 0;   // 累计连接关闭(onConnection 返回)数
     uint64_t acceptErrors      = 0;   // 累计 accept 失败数
-    uint64_t rejectedTotal     = 0;   // 因超过 maxConnections 被拒绝的连接数
+    uint64_t rejectedTotal     = 0;   // Connections refused by the admission gate.
     bool     stopping          = false;
     bool     draining          = false;
 };
@@ -33,6 +34,11 @@ struct TcpServerOptions {
     size_t   maxConnections      = 10000;   // 最大并发连接数,超过则 accept 后立即关闭
     uint64_t drainTimeoutMs      = 30000;   // drain 后强制关闭剩余连接的超时
     uint64_t acceptErrorBackoffMs = 10;     // accept 连续失败时的退避(防 EMFILE 空转刷屏)
+};
+
+struct TcpConnectionInfo {
+    uint64_t id;
+    BxSocket::weak_ptr socket;
 };
 
 class BxTcpServer: public std::enable_shared_from_this<BxTcpServer>, public Noncopyable {
@@ -57,10 +63,12 @@ public:
     // 停止服务:停止监听 + 关闭监听 socket + 关闭所有活跃连接
     virtual void stop();
 
-    // 优雅排干:停接新连接 + 置 draining 标志(上层据此停 keep-alive)+ 超时后强关仍活着的连接。
-    // timeout_ms=0 就用 options.drainTimeoutMs。"让在途请求做完再关"要 HTTP 层查 isDraining() 配合。
+    // Stop admission and cancel socket waits immediately, then waitDrain joins
+    // handlers and lifecycle hooks. This does not interrupt executing CPU code.
+    // timeout_ms=0 uses options.drainTimeoutMs.
     virtual void drain(uint64_t timeout_ms = 0);
 
+    // Management thread only; includes accept-loop exit. Timeout is not a kill.
     bool waitDrain(uint64_t timeout_ms = 0);
 
     // 是否正在排干
@@ -71,12 +79,13 @@ public:
 
     // 运行状态快照
     TcpServerStats getStats() const;
+    std::vector<TcpConnectionInfo> getConnections() const;
 
     // 选项读写
-    const TcpServerOptions& getOptions() const { return options_; }
-    void setOptions(const TcpServerOptions& v) { options_ = v; }
+    TcpServerOptions getOptions() const { std::lock_guard lock(connMutex_); return options_; }
+    void setOptions(const TcpServerOptions& v) { std::lock_guard lock(connMutex_); options_ = v; }
 
-    // 获取/设置超时时间
+    // Configure name/receive timeout before start; options and stats are snapshots.
     uint64_t getRecvTimeout() const { return recvTimeout_; }
     void setRecvTimeout(uint64_t v) { recvTimeout_ = v; }
 
@@ -99,9 +108,17 @@ protected:
     // 一般是拿 BxSocketStream 包一层 client 再收发,函数返回就代表这条连接处理完了。
     virtual void onConnection(BxSocket::ptr client);
 
+    // Ordered per connection, on its serving Fiber, outside the registry lock.
+    // The close hook runs after socket close, before registry removal. Hooks may
+    // query the registry or yield; waitDrain includes them. Exceptions cannot
+    // skip cleanup. An open/handler exception is passed to the close hook.
+    virtual void onConnectionOpen(uint64_t id, BxSocket::ptr client) {}
+    virtual void onConnectionClose(uint64_t id, BxSocket::ptr client,
+                                   std::exception_ptr error) {}
+
     // 连接表操作(并发安全)
     uint64_t nextConnectionId() { return nextConnId_.fetch_add(1); }
-    void addConnection(uint64_t id, BxSocket::ptr conn);
+    bool addConnection(uint64_t id, BxSocket::ptr conn);
     void removeConnection(uint64_t id);
     // 关闭所有活跃连接(经各自 owner BxIoManager 路由 abortAll+close)
     void closeAllConnections();
@@ -109,6 +126,7 @@ protected:
 private:
     // onConnection 的包装:执行业务 + 结束后从连接表注销 + 计数维护
     void serveConnection(BxSocket::ptr client, uint64_t id);
+    void acceptFinished();
 
 private:
     std::vector<BxSocket::ptr> takeListenSockets();
@@ -131,13 +149,13 @@ private:
     std::atomic<bool> isStop_;
 
     // --- 连接追踪(阶段3) ---
-    // 连接表:id -> 活跃客户端连接(weak_ptr,不延长生命周期)。BxRwMutex 保护。
-    mutable BxRwMutex connMutex_;
+    // Registry, admission gate and drain predicate share connMutex_.
+    mutable std::mutex connMutex_;
     std::unordered_map<uint64_t, std::weak_ptr<BxSocket>> connections_;
     std::atomic<uint64_t> nextConnId_{1};
     std::atomic<size_t>   activeConn_{0};
     std::atomic<bool>     draining_{false};
-    std::mutex            drainMutex_;
+    size_t acceptLoops_ = 0;
     std::condition_variable drainCv_;
     BxTimer::ptr          drainTimer_;
     // 统计计数

@@ -1,5 +1,6 @@
 #include "sock_stream.h"
 #include "fiber.h"
+#include <climits>
 
 
 
@@ -31,7 +32,8 @@ int BxSocketStream::read(void* buffer, size_t length){
 }
 
 int BxSocketStream::read(BxByteArray::ptr ba, size_t length){
-    if(!isConnected() || !ba){
+    if (!ba) { SetFiberErrno(EINVAL); return -1; }
+    if(!isConnected()){
         SetFiberErrno(ENOTCONN);
         return -1;
     }
@@ -42,8 +44,9 @@ int BxSocketStream::read(BxByteArray::ptr ba, size_t length){
     // 获取ByteArray的写缓存，读取到的数据写入ByteArray
     uint64_t size = ba->peekWriteIovec(iovs, length);
     if(size == 0 || iovs.empty()){
-        return -1;
+        return 0;
     }
+    if (iovs.size() > IOV_MAX) iovs.resize(IOV_MAX);
     int rt = socket_->recv(&iovs[0], iovs.size());
     if(rt > 0){
         // 更新m_position与m_size
@@ -63,7 +66,8 @@ int BxSocketStream::write(void* buffer, size_t length){
 }
 
 int BxSocketStream::write(BxByteArray::ptr ba, size_t length){
-    if(!isConnected() || !ba){
+    if (!ba) { SetFiberErrno(EINVAL); return -1; }
+    if(!isConnected()){
         SetFiberErrno(ENOTCONN);
         return -1;
     }
@@ -74,8 +78,9 @@ int BxSocketStream::write(BxByteArray::ptr ba, size_t length){
     // 获取ByteArray的读缓存，写入的数据读入ByteArray
     uint64_t size = ba->peekReadIovec(iovs, length);
     if(size == 0 || iovs.empty()){
-        return -1;
+        return 0;
     }
+    if (iovs.size() > IOV_MAX) iovs.resize(IOV_MAX);
     int rt = socket_->send(&iovs[0], iovs.size());
     if(rt > 0){
         ba->setPosition(ba->getPosition() + rt);

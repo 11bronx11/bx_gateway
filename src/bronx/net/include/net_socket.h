@@ -3,6 +3,8 @@
 #include <memory>
 #include <string>
 #include <iostream>
+#include <atomic>
+#include <mutex>
 #include "endpoint.h"
 #include "noncopyable.h"
 
@@ -169,7 +171,8 @@ private:
 
 private:
     // sockfd
-    int sock_;
+    std::atomic<int> sock_;
+    std::mutex closeMutex_;
     // 协议族
     int family_;
     // 类型（SOCK_STREAM、SOCK_DGRAM 等）
@@ -177,7 +180,7 @@ private:
     // 协议
     int protocol_;
     // 是否连接
-    bool isConnected_;
+    std::atomic<bool> isConnected_;
     // 一个connect的本地地址
     BxAddress::ptr localAddress_;
     // 一个connect的远端地址

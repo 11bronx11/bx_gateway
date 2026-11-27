@@ -2,6 +2,9 @@
 # 日志平铺在 logs/ 下, 文件名带 hub_ 前缀, 和 gw 的 gw_ 前缀区分, 两进程同跑不撞。
 # logs/ 目录需提前建好, 或把 file 改成绝对路径。
 
+scheduler:
+  mode: shared          # shared / work_stealing; 构造时读取，修改后重启进程
+
 cpu_pool:
   threads: 2
   max_queue: 0

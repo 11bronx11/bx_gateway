@@ -20,8 +20,8 @@ class TaskScope;
 // 没事干就阻塞在 epoll,不空转;有事就精确唤醒。
 //
 // 几个坑:
-//  - 一个 fd 同方向只能挂一个等待者(单读单写),重复 armEvent 会断言。
-//  - wakeup 用 pipe(ET);idle 退出时接力 wakeup,否则边沿合并会让 stop 卡到超时。
+//  - One waiter per fd direction; duplicate registration returns EEXIST.
+//  - 每个 worker 独占 eventfd 通知,共享 epoll 只负责 I/O 就绪。
 //  - close/abortAll 要路由到该 fd 的 owner(BxFdCtx 记着),否则跨 manager 关连接唤不醒协程。
 class BxIoManager: public BxScheduler, public BxTimerManager{
 public:
@@ -60,7 +60,8 @@ private:
 public:
     // bindWorkers=true 时把 epoll worker 线程绑核(减 cache 迁移);默认 false 保持旧行为,
     // 老调用点(gateway 的 17 处构造)零改。
-    BxIoManager(size_t threads = 1, const std::string& name = "", bool bindWorkers = false);
+    BxIoManager(size_t threads = 1, const std::string& name = "", bool bindWorkers = false,
+                Mode mode = DefaultMode());
     ~BxIoManager();
 
     // 注册 fd 事件,就绪时调度 cb(cb 为空则恢复当前协程)。返回 0 成功 / -1 失败。
@@ -99,8 +100,7 @@ public:
 
 protected:
     void beforeStop() override;
-    virtual void wakeup() override;      // 往 pipe 写一字节戳醒 epoll_wait
-    virtual bool stopped() override;
+    bool hasPendingWork() override;
     virtual void idle() override;        // 阻塞在 epoll_wait
     virtual void onEarliestChanged() override;   // 新定时器排到最前,wakeup 一下重算超时
 
@@ -110,13 +110,13 @@ private:
 
 private:
     int epfd_ = 0;
-    int pipefds_[2];    // wakeup 用的管道
 
     std::atomic<size_t> pendingEventCount_ = {0};   // 待触发的 IO 事件数
     RWMutexType mutex_;
     std::vector<FdContext*> fdContexts_;    // 按 fd 索引
     std::mutex taskScopeMutex_;
     std::vector<std::shared_ptr<TaskScope>> taskScopes_;
+    bool taskScopesClosed_ = false;
 };
 
 

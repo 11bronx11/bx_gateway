@@ -14,10 +14,16 @@ set(bronx_test_targets
     test_util
     test_ctx
     test_fiber
+    test_fiber_sanitizer
+    test_core_lifecycle
+    test_core_integration
+    test_kernel_contracts
     test_fiber_migration
     test_fiber_errno
     test_hook_fortify
     test_scheduler_basic
+    test_scheduler_stealing
+    test_scheduler_config
     test_timer
     test_iomanager_cancel
     test_tcp_server_lifecycle
@@ -26,6 +32,11 @@ set(bronx_test_targets
     test_stack_pool
     test_sync
     test_fiber_sync
+    test_task_queue
+    test_fiber_sync_races
+    test_fiber_queue
+    test_offload_migration
+    test_iomanager_drain
     test_thread_caps
     test_singleton
     test_log_sampling
@@ -33,6 +44,10 @@ set(bronx_test_targets
     test_log_defaults
     test_app_env_config
     test_app_lifecycle
+    test_app_shutdown
+    test_framework_app
+    test_config_contracts
+    test_net_abstractions
     test_offload_fd_leak
     test_cpu_pool
     test_crash_handler)

@@ -8,7 +8,7 @@ const repeats = Number(process.argv[3] ?? 5);
 const output = resolve(process.argv[4] ?? join(build, 'results'));
 const scale = Number(process.argv[5] ?? 1);
 const workerCounts = (process.argv[6] ?? '1,2,4').split(',').map(Number);
-const modes = (process.argv[7] ?? 'fifo,deque,steal_lifo,steal').split(',');
+const modes = (process.argv[7] ?? 'fifo,steal').split(',');
 mkdirSync(output, { recursive: true });
 const run = (command, args) => spawnSync(command, args, { encoding: 'utf8', timeout: 45000, maxBuffer: 4e6 });
 const command = (name, args) => run(name, args).stdout?.trim();
@@ -65,13 +65,13 @@ for (const workload of workloads) for (const workers of workerCounts) {
     row[mode].max_ops = Math.max(...values.map(v => v.ops_per_sec));
   }
   row.steal_speedup = row.steal.ops_per_sec / row.fifo.ops_per_sec;
-  row.deque_speedup = row.deque.ops_per_sec / row.fifo.ops_per_sec;
+  if (row.deque) row.deque_speedup = row.deque.ops_per_sec / row.fifo.ops_per_sec;
   if (row.steal_lifo) row.lifo_speedup = row.steal_lifo.ops_per_sec / row.fifo.ops_per_sec;
   summary.push(row);
 }
 writeFileSync(join(output, 'summary.json'), JSON.stringify(summary, null, 2));
-const lines = ['| Workload | Workers | FIFO ops/s | Deque ops/s | Fixed LIFO ops/s | Fair steal ops/s | Fair/FIFO |',
-  '|---|---:|---:|---:|---:|---:|---:|'];
-for (const row of summary) lines.push(`| ${row.workload} | ${row.workers} | ${Math.round(row.fifo.ops_per_sec)} | ${Math.round(row.deque.ops_per_sec)} | ${row.steal_lifo ? Math.round(row.steal_lifo.ops_per_sec) : '-'} | ${Math.round(row.steal.ops_per_sec)} | ${row.steal_speedup.toFixed(3)} |`);
+const lines = ['| Workload | Workers | FIFO ops/s | Steal ops/s | Steal/FIFO |',
+  '|---|---:|---:|---:|---:|'];
+for (const row of summary) lines.push(`| ${row.workload} | ${row.workers} | ${Math.round(row.fifo.ops_per_sec)} | ${Math.round(row.steal.ops_per_sec)} | ${row.steal_speedup.toFixed(3)} |`);
 writeFileSync(join(output, 'summary.md'), lines.join('\n') + '\n');
 console.log(lines.join('\n'));

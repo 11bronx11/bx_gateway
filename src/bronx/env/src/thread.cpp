@@ -153,13 +153,22 @@ void* BxThread::run(void* arg){
     // 在本线程上下文里应用 affinity/priority(best-effort)
     thread->applyCapabilities();
 
-    // per-thread altstack: 给本线程装独立备用栈, 栈溢出型崩溃时能跑 SA_ONSTACK handler
-    {
+    // Preserve runtime-owned alternate stacks (notably ASan's mmap). Restore
+    // our replacement before thread teardown, which may run runtime destructors.
+    struct AltStackGuard {
+        stack_t previous{};
+        bool installed = false;
+        ~AltStackGuard() { if (installed) sigaltstack(&previous, nullptr); }
+    } altStack;
+    if (sigaltstack(nullptr, &altStack.previous) == 0 &&
+        (altStack.previous.ss_flags & SS_DISABLE)) {
         stack_t ss;
         ss.ss_sp = t_altStack;
         ss.ss_size = sizeof(t_altStack);
         ss.ss_flags = 0;
-        if(sigaltstack(&ss, nullptr) != 0){
+        if(sigaltstack(&ss, nullptr) == 0){
+            altStack.installed = true;
+        } else {
             // best-effort, 失败只告警不阻塞线程启动
             BRONX_LOG_WARN(g_logger) << "sigaltstack failed, errno=" << errno
                                      << "; name=" << thread->name_;

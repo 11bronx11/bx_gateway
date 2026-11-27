@@ -30,6 +30,8 @@ bool BxTimer::cancel(){
             return false;
         }
         manager_->timers_.erase(it);
+        lock.unlock();
+        manager_->onEarliestChanged();
         return true;
     }
     return false;

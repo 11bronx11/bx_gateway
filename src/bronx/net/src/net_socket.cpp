@@ -378,32 +378,14 @@ bool BxSocket::listen(int backlog){
 // 关闭 socket(幂等)。经 owner BxIoManager 路由 abortAll 唤醒阻塞协程(带 ECANCELED 返回),
 // 再注销 FdMgr 并 ::close。这是 BxTcpServer::stop/drain 能踢掉活跃连接的底座。总是返回 true。
 bool BxSocket::close(){
-    if(!isConnected_ && sock_ == -1){
-        // socket未连接/未创建，无需关闭，视为成功
-        return true;
-    }
+    std::lock_guard lock(closeMutex_);
     isConnected_ = false;
-    // 调用close
-    if(sock_ != -1){
-        int sock = sock_;
-        // [C4 修复] 路由 abortAll 到持有该 fd 事件的 owner BxIoManager,而非当前线程的
-        // BxIoManager::Current()(跨线程/多 BxIoManager 时会发错地方,协程不被唤醒)。
-        BxFdCtx::ptr ctx = FdMgr::GetInstance()->get(sock);
-        BxIoManager* iom = ctx ? ctx->getIOManager() : nullptr;
-        if(!iom){
-            iom = BxIoManager::Current();
-        }
-        if(iom){
-            iom->abortAll(sock);
-        }
-        FdMgr::GetInstance()->del(sock);
+    const int sock = sock_.exchange(-1);
+    if(sock != -1){
+        // The close hook owns cancellation and fd-context retirement. Exactly
+        // one closer reaches it, even when handler exit races stop/drain.
         ::close(sock);
-        sock_ = -1;
     }
-    // 关闭 fd 后本地地址会失效；保留 remote 地址以支持 reconnect()。
-    localAddress_.reset();
-    // 成功关闭应返回 true（原实现成功时返回 false，语义反了；
-    // 当前无调用方依赖返回值，修正为 true 不影响其它模块）。
     return true;
 }
 
@@ -545,6 +527,7 @@ BxAddress::ptr BxSocket::getRemoteAddress(){
 
 // 获取连接的本地地址
 BxAddress::ptr BxSocket::getLocalAddress(){
+    if (!isValid()) return std::make_shared<BxUnknownAddress>(family_);
     // 同getRemoteAddress，但调用getsockname获取本地地址
     if(localAddress_){
         return localAddress_;
@@ -672,6 +655,7 @@ void BxSocket::initSock(){
 
 // 创建socket
 void BxSocket::newSock(){
+    localAddress_.reset();
     // 封装socket
     sock_ = socket(family_, type_, protocol_);
     if(BRONX_UNLIKELY(sock_ == -1)){

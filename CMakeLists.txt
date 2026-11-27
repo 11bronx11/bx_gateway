@@ -21,8 +21,11 @@ set(BRONX_SANITIZE "" CACHE STRING "Enable sanitizers, e.g. address,undefined or
 option(BRONX_BUILD_TESTS "Build test targets" OFF)
 
 if(BRONX_SANITIZE)
+    if(BRONX_SANITIZE MATCHES "thread" AND BRONX_SANITIZE MATCHES "address|leak")
+        message(FATAL_ERROR "ThreadSanitizer needs a separate build from AddressSanitizer/LeakSanitizer")
+    endif()
     message(STATUS "Bronx sanitizers enabled: ${BRONX_SANITIZE}")
-    add_compile_options(-fsanitize=${BRONX_SANITIZE} -fno-omit-frame-pointer -g)
+    add_compile_options(-fsanitize=${BRONX_SANITIZE} -fno-omit-frame-pointer)
     add_link_options(-fsanitize=${BRONX_SANITIZE})
     # 每种 sanitizer 独立产物目录，避免 ASan 和 TSan 互相覆盖
     string(REPLACE "," "-" BRONX_SAN_TAG "${BRONX_SANITIZE}")

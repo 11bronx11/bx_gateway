@@ -108,27 +108,19 @@ bool BxApplication::init(int argc, char** argv) {
 int BxApplication::run() {
     signal(SIGPIPE, SIG_IGN);
     installSignals();
-
-    // init 与 run 之间若已收到停止信号(stopping_ 被置位),直接退出,不再 onStart。
-    if (stopping_.load()) {
-        joinSignalThread();
-        stopCpuPool();
-        onStopEnd();
-        BxAsyncLoggerMgr::GetInstance()->shutdown();
-        return 0;
-    }
-
-    if (!onStart()) {
-        bool expected = false;
-        if(stopping_.compare_exchange_strong(expected, true)) {
-            onStopBegin();
+    int result = 0;
+    if (!stopping_.load()) {
+        try {
+            if (!onStart()) { result = 1; stop(); }
+        } catch (const std::exception& e) {
+            BRONX_LOG_ERROR(g_logger) << "onStart failed: " << e.what();
+            result = 1;
+            stop();
+        } catch (...) {
+            BRONX_LOG_ERROR(g_logger) << "onStart failed";
+            result = 1;
+            stop();
         }
-        notifyStop();
-        joinSignalThread();
-        stopCpuPool();
-        onStopEnd();
-        BxAsyncLoggerMgr::GetInstance()->shutdown();
-        return 1;
     }
 
     // main thread waits here until stop() is called
@@ -140,20 +132,32 @@ int BxApplication::run() {
 
     joinSignalThread();
     BRONX_LOG_INFO(g_logger) << "main block stopped, exiting";
+    // Serial phases: a worker/signal stop request cannot tear down facilities
+    // while onStart or an earlier shutdown phase is still using them.
+    auto phase = [&](auto callback, const char* name) {
+        try { callback(); }
+        catch (const std::exception& e) {
+            BRONX_LOG_ERROR(g_logger) << name << " failed: " << e.what();
+            result = 1;
+        } catch (...) {
+            BRONX_LOG_ERROR(g_logger) << name << " failed";
+            result = 1;
+        }
+    };
+    phase([&] { onStopBegin(); }, "onStopBegin");
     stopCpuPool();
-    onStopEnd();
+    phase([&] { onStopEnd(); }, "onStopEnd");
     BxAsyncLoggerMgr::GetInstance()->shutdown();
-    return 0;
+    return result;
 }
 
 // 触发优雅停机。可被信号线程或任意线程调用。
-// 用 CAS 保证 onStop + 唤醒只执行一次(重复信号/析构并发调用都安全)。
+// Only publish the request here; lifecycle hooks belong to run().
 void BxApplication::stop() {
     bool expected = false;
     if (!stopping_.compare_exchange_strong(expected, true)) return;
 
     BRONX_LOG_INFO(g_logger) << "BxApplication stopping";
-    onStopBegin();
     notifyStop();
 }
 
@@ -161,7 +165,13 @@ void BxApplication::stop() {
 void BxApplication::reload() {
     BRONX_LOG_INFO(g_logger) << "BxApplication reloading config";
     if (loadConfig(true)) {
-        onReload();
+        try {
+            onReload();
+        } catch (const std::exception& e) {
+            BRONX_LOG_ERROR(g_logger) << "reload hook failed: " << e.what();
+        } catch (...) {
+            BRONX_LOG_ERROR(g_logger) << "reload hook failed: unknown exception";
+        }
     } else {
         BRONX_LOG_ERROR(g_logger) << "reload config failed";
     }
@@ -183,7 +193,7 @@ bool BxApplication::loadConfig(bool required) {
 
     if (fs::is_regular_file(p, ec)) {
         try {
-            BxConfig::LoadFromYaml(YAML::LoadFile(p.string()));
+            if (!BxConfig::LoadFromYaml(YAML::LoadFile(p.string()))) return false;
         } catch (const std::exception& e) {
             BRONX_LOG_ERROR(g_logger) << "loadConfig failed: " << e.what();
             return false;
@@ -226,7 +236,7 @@ bool BxApplication::loadConfig(bool required) {
 
     for (auto& item : loaded) {
         try {
-            BxConfig::LoadFromYaml(item.second);
+            if (!BxConfig::LoadFromYaml(item.second)) return false;
             BRONX_LOG_INFO(g_logger) << "loaded config: " << item.first;
         } catch (const std::exception& e) {
             BRONX_LOG_ERROR(g_logger) << "failed to load " << item.first << ": " << e.what();

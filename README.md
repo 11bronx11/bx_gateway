@@ -779,6 +779,9 @@ Hub 和网关必须使用同一组 `submit_sock`、`subscribe_sock`。若放宽 
 框架加载器将键名折叠为小写，未注册的键会被忽略，因此拼错键名不会替你启用功能。
 
 ```yaml
+scheduler:
+  mode: shared          # shared / work_stealing，修改后重启
+
 cpu_pool:
   threads: 2
   max_queue: 0
@@ -812,6 +815,7 @@ logs:
 
 | 配置 | 默认值 | 生效时机和作用 |
 |---|---:|---|
+| `scheduler.mode` | `shared` | 内核调度策略：`shared` 为共享 FIFO 队列，`work_stealing` 为 worker 本地队列与工作偷取。BxScheduler / BxIoManager 构造时读取；已有实例不会热切换，进程修改后重启。显式构造模式优先于 YAML。非法值记录错误并保留上次有效值。 |
 | `cpu_pool.threads` | `0` | CPU offload worker 数；`0` 时取硬件并发数的一半，最低为 `1`。CPU pool 只在进程初始化时创建，改后重启。 |
 | `cpu_pool.max_queue` | `0` | CPU pool 等待队列上限；`0` 表示无上限。启动期读取，改后重启。 |
 | `cpu_pool.name` | `cpu` | CPU pool 线程名前缀。启动期读取，改后重启。 |

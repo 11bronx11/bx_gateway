@@ -5,7 +5,7 @@ const build = resolve(process.argv[2] ?? 'build-bx-scheduler-perf');
 const output = resolve(process.argv[3] ?? join(build, 'checks.json'));
 const records = [];
 for (let repeat = 0; repeat < 5; ++repeat) {
-  for (const mode of ['fifo', 'deque', 'steal_lifo', 'steal']) {
+  for (const mode of ['fifo', 'steal']) {
     for (const test of ['test_scheduler_basic', 'test_fiber_migration']) {
       const begin = performance.now();
       const result = spawnSync(join(build, `${test}_${mode}`), [], {

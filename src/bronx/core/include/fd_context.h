@@ -5,6 +5,7 @@
 #include <vector>
 #include <memory>
 #include <atomic>
+#include <mutex>
 
 
 namespace bronx{
@@ -31,6 +32,9 @@ public:
     void setHookNonblock(bool v){ hookNonblock_ = v; }
 
     bool isClose() const { return isClosed_; }
+    void markClosed() { isClosed_ = true; }
+    // Serializes registration with close; never held across a Fiber yield.
+    std::mutex& eventMutex() { return eventMutex_; }
 
     void setUserNonblock(bool v){ usrNonblock_ = v; }
     bool getUserNonblock() const { return usrNonblock_; }
@@ -61,17 +65,18 @@ private:
     bool init();
 
 private:
-    // 位域省空间
-    bool isInit_: 1;
-    bool isSocket_: 1;
-    bool sysNonblock_: 1;      // 系统层非阻塞(hook 设的)
-    bool usrNonblock_: 1;      // 用户显式设的非阻塞
-    bool isClosed_: 1;
-    bool hookNonblock_: 1;     // 是否允许 hook 对该 fd 做协程化等待
+    // Type metadata is immutable after publication; runtime flags are shared.
+    bool isInit_;
+    bool isSocket_;
+    std::atomic<bool> sysNonblock_;
+    std::atomic<bool> usrNonblock_;
+    std::atomic<bool> isClosed_;
+    std::atomic<bool> hookNonblock_;
 
     int fd_;
-    uint64_t recvTimeout_;
-    uint64_t sendTimeout_;
+    std::atomic<uint64_t> recvTimeout_;
+    std::atomic<uint64_t> sendTimeout_;
+    std::mutex eventMutex_;
     std::atomic<uint64_t> readCancelGen_{0};
     std::atomic<uint64_t> writeCancelGen_{0};
     std::atomic<BxIoManager*> iomanager_{nullptr};

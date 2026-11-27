@@ -16,6 +16,7 @@ namespace bronx{
 //     < 0  出错,看 errno:ETIMEDOUT 超时 / ECANCELED 被取消 / EBADF fd 已关 / 其它 socket 错误
 //   readExact/writeExact 循环到满 length:
 //     = length 成功;<= 0 失败。注意中途失败不回报已处理字节数,要精确游标就自己用单次读写累加。
+//     length > INT_MAX fails with EOVERFLOW before performing I/O.
 class Stream{
 public:
     using ptr = std::shared_ptr<Stream>;

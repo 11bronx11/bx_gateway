@@ -16,7 +16,8 @@ namespace bronx {
 
 // 装崩溃 handler。crashFile 为绝对路径(cwd 可能已被 anchor 改过),
 // 崩溃栈追加写到该文件, 同时也写一份到 STDERR。多次调用只装一次。
-// 返回 false 表示 altstack 分配失败(handler 仍会装, 只是栈溢出型崩溃可能打不全)。
+// ASan/TSan builds return false and retain the runtime's signal handlers.
+// Otherwise false means altstack setup failed; the handler is still installed.
 bool installCrashHandler(const char* crashFile);
 
 } // namespace bronx

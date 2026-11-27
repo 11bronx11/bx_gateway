@@ -1,3 +1,4 @@
+#include "test_paths.h"
 // 异步日志测试
 // 覆盖：
 //   T1 单线程 N 条 INFO，shutdown 后行数 == N
@@ -66,7 +67,7 @@ static bronx::BxLogger::ptr makeAsyncFileLogger(const std::string& name, const s
 }
 
 static void test_single_thread() {
-    const std::string f = "/tmp/bronx_async_t1.log";
+    const std::string f = bronx_test::tempPath("bronx_async_t1.log");
     resetFile(f);
     auto lg = makeAsyncFileLogger("t1", f);
     constexpr int N = 10000;
@@ -79,7 +80,7 @@ static void test_single_thread() {
 }
 
 static void test_multi_thread() {
-    const std::string f = "/tmp/bronx_async_t2.log";
+    const std::string f = bronx_test::tempPath("bronx_async_t2.log");
     resetFile(f);
     auto lg = makeAsyncFileLogger("t2", f);
     constexpr int M = 50000;
@@ -101,7 +102,7 @@ static void test_multi_thread() {
 static void test_heartbeat() {
     // 心跳周期由 main 入口调小为 100ms。这里 sleep 350ms：足够让心跳触发 + writer
     // 写盘，又远小于原来 4.7 秒方案，CI 抖动也不易把它带 flaky。
-    const std::string f = "/tmp/bronx_async_t3.log";
+    const std::string f = bronx_test::tempPath("bronx_async_t3.log");
     resetFile(f);
     auto lg = makeAsyncFileLogger("t3", f);
 
@@ -114,7 +115,7 @@ static void test_heartbeat() {
 }
 
 static void test_fatal_flush() {
-    const std::string f = "/tmp/bronx_async_t4.log";
+    const std::string f = bronx_test::tempPath("bronx_async_t4.log");
     resetFile(f);
     auto lg = makeAsyncFileLogger("t4", f);
     constexpr int N = 200;
@@ -140,7 +141,7 @@ static void test_fatal_flush() {
 }
 
 static void test_queue_pressure() {
-    const std::string f = "/tmp/bronx_async_t5.log";
+    const std::string f = bronx_test::tempPath("bronx_async_t5.log");
     resetFile(f);
     auto lg = makeAsyncFileLogger("t5", f);
     constexpr int M = 20000;
@@ -160,7 +161,7 @@ static void test_queue_pressure() {
 }
 
 static void test_appender_lifetime_after_clear() {
-    const std::string f = "/tmp/bronx_async_t6.log";
+    const std::string f = bronx_test::tempPath("bronx_async_t6.log");
     resetFile(f);
     auto logger = bronx::LoggerMgr::GetInstance()->getLogger("t6");
     logger->clearAppenders();
@@ -187,7 +188,7 @@ static void test_appender_lifetime_after_clear() {
 }
 
 static void test_root_fallback_lifetime() {
-    const std::string f = "/tmp/bronx_async_t7.log";
+    const std::string f = bronx_test::tempPath("bronx_async_t7.log");
     resetFile(f);
 
     auto root = bronx::LoggerMgr::GetInstance()->getRoot();

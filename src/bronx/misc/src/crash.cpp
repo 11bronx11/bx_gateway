@@ -1,4 +1,5 @@
 #include "crash.h"
+#include "fiber_sanitizer.h"
 
 #include <execinfo.h>
 #include <signal.h>
@@ -110,6 +111,10 @@ void handler(int sig, siginfo_t* info, void*) {
 } // namespace
 
 bool installCrashHandler(const char* crashFile) {
+#if BRONX_ASAN || BRONX_TSAN
+    // Sanitizers own fatal-signal reporting and their alternate signal stacks.
+    return false;
+#endif
     if(g_installed) return true;
     g_installed = true;
 

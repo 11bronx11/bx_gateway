@@ -1,5 +1,9 @@
 # Bronx Worker-Stealing Scheduler Plan
 
+> 2026-09-15：正式内核已加入构造时可选的 WorkStealing，默认仍为共享 FIFO。
+> 当前实现、与计划的接口差异和普通验证见
+> [实现报告](WORKER_STEALING_IMPLEMENTATION_REPORT.md)。下文保留实施前的设计与原型依据。
+
 ## 2026-09-15 公平与唤醒修复复测后的调整
 
 已完成当前 FIFO、共享 deque、修复后 LIFO 对照和公平 stealing 原型的真实框架测试，

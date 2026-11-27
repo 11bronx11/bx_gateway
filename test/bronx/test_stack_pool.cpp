@@ -237,7 +237,16 @@ static void test_isolated_configuration() {
     })));
 }
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "safe") {
+        test_pool_reuse();
+        test_size_and_capacity();
+        test_thread_local_pool();
+        test_maximum_range();
+        test_normalized_pool_keys();
+        test_invalid_sizes();
+        return TEST_SUMMARY();
+    }
     const int status = stack_test::runChild([] {
         test_isolated_configuration();
         test_pool_reuse();

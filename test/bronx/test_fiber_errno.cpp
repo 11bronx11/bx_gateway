@@ -1,3 +1,4 @@
+#include "scheduler_test_mode.h"
 #include "fd_context.h"
 #include "fiber.h"
 #include "io_hook.h"
@@ -68,19 +69,20 @@ struct Listener {
 class AcceptServer : public bronx::BxTcpServer {
 public:
     using bronx::BxTcpServer::BxTcpServer;
-    using bronx::BxTcpServer::acceptLoop;
+    void acceptLoop(bronx::BxSocket::ptr) override {}
+    void runAccept(bronx::BxSocket::ptr socket) { bronx::BxTcpServer::acceptLoop(socket); }
 };
 
 std::array<int, 2> workers(bronx::BxIoManager& iom) {
     std::array<int, 2> ids{};
-    std::barrier gate(3);
+    auto gate = std::make_shared<std::barrier<>>(3);
     for(int i = 0; i < 2; ++i) {
-        iom.post([&, i] {
+        iom.post([&, i, gate] {
             ids[i] = bronx::GetThreadId();
-            gate.arrive_and_wait();
+            gate->arrive_and_wait();
         });
     }
-    gate.arrive_and_wait();
+    gate->arrive_and_wait();
     require(ids[0] != ids[1], "two distinct workers");
     return ids;
 }
@@ -316,11 +318,12 @@ void test_stream_errors(bronx::BxIoManager& iom, const std::array<int, 2>& ids) 
     }, ECANCELED, true, [&] { require(server->abortAccept(), "cancel accept"); });
 
     auto runner = std::make_shared<AcceptServer>(&iom, &iom);
-    // Start with no owned sockets, then drive the real loop on our fixture so
-    // check_io can control its initial worker and observe its return.
+    // Bind for the server lifecycle, but drive the base accept loop explicitly
+    // so check_io controls its initial worker and observes its return.
+    require(runner->bind(bronx::BxIpAddress::Create("127.0.0.1", 0)), "bind accept loop runner");
     require(runner->start(), "start accept loop fixture");
     check_io(iom, ids, "BxTcpServer accept loop cancellation", [&] {
-        runner->acceptLoop(server);
+        runner->runAccept(server);
         return -1;
     }, ECANCELED, true, [&] { require(server->abortAccept(), "cancel accept loop"); });
     TEST_CHECK_EQ(runner->getStats().acceptErrors, 1u);
@@ -332,7 +335,7 @@ void test_timeout_publication() {
     constexpr int tasks = 16, rounds = 64;
     std::atomic<int> done{0}, errors{0}, migrations{0};
     {
-        bronx::BxIoManager iom(4);
+        bronx::BxIoManager iom(4, "", false, bronx_test::schedulerMode());
         for(int task = 0; task < tasks; ++task) {
             iom.post([&] {
                 Pair pair;
@@ -360,7 +363,7 @@ void test_timeout_publication() {
 int main() {
     test_lifecycle();
     {
-        bronx::BxIoManager iom(2);
+        bronx::BxIoManager iom(2, "", false, bronx_test::schedulerMode());
         const auto ids = workers(iom);
         test_isolation(iom, ids);
         test_read_errors(iom, ids);

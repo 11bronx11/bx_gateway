@@ -1,3 +1,5 @@
+#include "test_paths.h"
+#include <barrier>
 // log 模块并发/边界综合测试
 // 重点不是 BxAsyncLogger，而是 BxLogger / BxLogAppender / BxLogManager / BxLogFormatter
 // 这层的共享状态在多线程下是否安全。
@@ -70,8 +72,8 @@ static BxLogger::ptr makeLogger(const std::string& name, const std::string& file
 // 测 BxLogger::m_appenders 在 spinlock 下的一致性
 static void test_appender_concurrent_mutation() {
     std::cout << "\n=== L1: concurrent add/del appender + log ===\n";
-    const std::string f1 = "/tmp/log_l1_a.log";
-    const std::string f2 = "/tmp/log_l1_b.log";
+    const std::string f1 = bronx_test::tempPath("log_l1_a.log");
+    const std::string f2 = bronx_test::tempPath("log_l1_b.log");
     resetFile(f1); resetFile(f2);
 
     auto logger = LoggerMgr::GetInstance()->getLogger("L1");
@@ -144,7 +146,7 @@ static void test_appender_concurrent_mutation() {
 // 测 m_level 原子读写下,日志过滤的一致性
 static void test_concurrent_level_change() {
     std::cout << "\n=== L2: concurrent setLevel ===\n";
-    const std::string f = "/tmp/log_l2.log";
+    const std::string f = bronx_test::tempPath("log_l2.log");
     resetFile(f);
     auto logger = makeLogger("L2", f, true);
 
@@ -200,7 +202,7 @@ static void test_concurrent_level_change() {
 // 测 BxLogAppender::m_formatter 切换时格式不撕裂
 static void test_concurrent_formatter_swap() {
     std::cout << "\n=== L3: concurrent setFormatter ===\n";
-    const std::string f = "/tmp/log_l3.log";
+    const std::string f = bronx_test::tempPath("log_l3.log");
     resetFile(f);
 
     auto logger = LoggerMgr::GetInstance()->getLogger("L3");
@@ -264,7 +266,7 @@ static void test_concurrent_formatter_swap() {
 // 测 m_async 原子翻转下不丢日志
 static void test_concurrent_async_toggle() {
     std::cout << "\n=== L4: concurrent setAsync toggle ===\n";
-    const std::string f = "/tmp/log_l4.log";
+    const std::string f = bronx_test::tempPath("log_l4.log");
     resetFile(f);
 
     auto logger = LoggerMgr::GetInstance()->getLogger("L4");
@@ -316,19 +318,16 @@ static void test_log_manager_get_logger_race() {
 
     constexpr int N_THREADS = 32;
     std::vector<BxLogger::ptr> results(N_THREADS);
-    std::atomic<int> ready{0};
-    std::atomic<bool> start{false};
+    std::barrier ready(N_THREADS + 1);
 
     std::vector<std::thread> ts;
     for (int i = 0; i < N_THREADS; ++i) {
         ts.emplace_back([&, i]{
-            ready.fetch_add(1);
-            while (!start.load()) {}
+            ready.arrive_and_wait();
             results[i] = LoggerMgr::GetInstance()->getLogger("L5_concurrent_name");
         });
     }
-    while (ready.load() < N_THREADS) {}
-    start.store(true);
+    ready.arrive_and_wait();
     for (auto& t : ts) t.join();
 
     BxLogger* first = results[0].get();
@@ -345,14 +344,12 @@ static void test_log_manager_multi_name_race() {
 
     constexpr int N_THREADS = 32;
     constexpr int N_NAMES = 16;
-    std::atomic<int> ready{0};
-    std::atomic<bool> start{false};
+    std::barrier ready(N_THREADS + 1);
 
     std::vector<std::thread> ts;
     for (int i = 0; i < N_THREADS; ++i) {
         ts.emplace_back([&, i]{
-            ready.fetch_add(1);
-            while (!start.load()) {}
+            ready.arrive_and_wait();
             for (int j = 0; j < N_NAMES; ++j) {
                 std::string name = "L6_multi_" + std::to_string(j);
                 auto lg = LoggerMgr::GetInstance()->getLogger(name);
@@ -360,8 +357,7 @@ static void test_log_manager_multi_name_race() {
             }
         });
     }
-    while (ready.load() < N_THREADS) {}
-    start.store(true);
+    ready.arrive_and_wait();
     for (auto& t : ts) t.join();
 
     // 再次查询,每个 name 应仍指向同一对象
@@ -386,15 +382,13 @@ static void test_formatter_concurrent_format() {
 
     constexpr int N_THREADS = 16;
     constexpr int N_PER = 5000;
-    std::atomic<int> ready{0};
-    std::atomic<bool> start{false};
+    std::barrier ready(N_THREADS + 1);
     std::atomic<bool> bad{false};
 
     std::vector<std::thread> ts;
     for (int i = 0; i < N_THREADS; ++i) {
         ts.emplace_back([&, i]{
-            ready.fetch_add(1);
-            while (!start.load()) {}
+            ready.arrive_and_wait();
             for (int j = 0; j < N_PER; ++j) {
                 auto ev = std::make_shared<BxLogEvent>("L7", BxLogLevel::INFO,
                     __FILE__, __LINE__, 0, GetThreadId(), CurrentId(),
@@ -412,8 +406,7 @@ static void test_formatter_concurrent_format() {
             }
         });
     }
-    while (ready.load() < N_THREADS) {}
-    start.store(true);
+    ready.arrive_and_wait();
     for (auto& t : ts) t.join();
 
     EXPECT(!bad.load(), "L7 concurrent format produces well-formed output");
@@ -453,7 +446,7 @@ static void test_formatter_pattern_edges() {
 //   配置热更新典型场景: 一个线程 clearAppenders + addAppender,另一线程拼命 log
 static void test_clear_and_add_race() {
     std::cout << "\n=== L8: clearAppenders + addAppender race ===\n";
-    const std::string f = "/tmp/log_l8.log";
+    const std::string f = bronx_test::tempPath("log_l8.log");
     resetFile(f);
 
     auto logger = LoggerMgr::GetInstance()->getLogger("L8");
@@ -515,7 +508,7 @@ static void test_full_mesh_chaos() {
     std::vector<std::string> files;
     for (int i = 0; i < N_LG; ++i) {
         std::string name = "L9_lg_" + std::to_string(i);
-        std::string file = "/tmp/log_l9_" + std::to_string(i) + ".log";
+        std::string file = bronx_test::tempPath("log_l9_") + std::to_string(i) + ".log";
         files.push_back(file);
         resetFile(file);
         loggers.push_back(makeLogger(name, file, true));
@@ -594,7 +587,7 @@ static void test_use_logger_during_creation() {
     auto user = LoggerMgr::GetInstance()->getLogger("L10_user");
     user->clearAppenders();
     user->setLevel(BxLogLevel::DEBUG);
-    const std::string f = "/tmp/log_l10.log";
+    const std::string f = bronx_test::tempPath("log_l10.log");
     resetFile(f);
     auto fa = std::make_shared<BxFileLogAppender>(f);
     fa->setAsync(true);

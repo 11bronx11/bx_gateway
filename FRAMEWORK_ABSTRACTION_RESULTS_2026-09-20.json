@@ -1,0 +1,92 @@
+{
+  "architecture": "aarch64",
+  "sourceSha256": "354fffcbbfa93c97c63c8e5a27225993972794063bc94b8e2712504d9e14b823",
+  "runtimeInputsUnchanged": {
+    "api_gw/bin/hub.yml": true,
+    "api_gw/bin/hub_bronx.yml": true,
+    "api_gw/bin/gateway.yml": true,
+    "api_gw/bin/bronx.yml": true,
+    "api_gw/bin/db/hub.db": true
+  },
+  "profiles": {
+    "RelWithDebInfo": [
+      {
+        "evidence": "build-kernel-rel/abstraction-validation-rz29631v/results.json",
+        "stage": "full",
+        "sourceSha256": "897a78faf5d5a03ee909a7edb43022af69cf3b5bf927a6e33db38b40ec924820",
+        "passed": 30,
+        "total": 30
+      },
+      {
+        "evidence": "build-kernel-rel/abstraction-validation-at2x_vf7/results.json",
+        "stage": "startup",
+        "sourceSha256": "354fffcbbfa93c97c63c8e5a27225993972794063bc94b8e2712504d9e14b823",
+        "passed": 5,
+        "total": 5
+      },
+      {
+        "evidence": "build-kernel-rel/abstraction-validation-wuvdt5b8/results.json",
+        "stage": "repeat",
+        "sourceSha256": "354fffcbbfa93c97c63c8e5a27225993972794063bc94b8e2712504d9e14b823",
+        "passed": 40,
+        "total": 40
+      }
+    ],
+    "Debug": [
+      {
+        "evidence": "build-kernel-debug/abstraction-validation-8lg5tsye/results.json",
+        "stage": "full",
+        "sourceSha256": "354fffcbbfa93c97c63c8e5a27225993972794063bc94b8e2712504d9e14b823",
+        "passed": 35,
+        "total": 35
+      },
+      {
+        "evidence": "build-kernel-debug/abstraction-validation-iobh9k_e/results.json",
+        "stage": "repeat",
+        "sourceSha256": "354fffcbbfa93c97c63c8e5a27225993972794063bc94b8e2712504d9e14b823",
+        "passed": 40,
+        "total": 40
+      }
+    ],
+    "ASan/UBSan": [
+      {
+        "evidence": "build-kernel-asan/abstraction-validation-p2mx9g7k/results.json",
+        "stage": "full",
+        "sourceSha256": "354fffcbbfa93c97c63c8e5a27225993972794063bc94b8e2712504d9e14b823",
+        "passed": 35,
+        "total": 35
+      },
+      {
+        "evidence": "build-kernel-asan/abstraction-validation-yaq4cvq4/results.json",
+        "stage": "repeat",
+        "sourceSha256": "354fffcbbfa93c97c63c8e5a27225993972794063bc94b8e2712504d9e14b823",
+        "passed": 24,
+        "total": 24
+      }
+    ],
+    "TSan": [
+      {
+        "evidence": "build-kernel-tsan/abstraction-validation-5gdxuprc/results.json",
+        "stage": "full",
+        "sourceSha256": "354fffcbbfa93c97c63c8e5a27225993972794063bc94b8e2712504d9e14b823",
+        "passed": 35,
+        "total": 35
+      },
+      {
+        "evidence": "build-kernel-tsan/abstraction-validation-20xbf0yy/results.json",
+        "stage": "repeat",
+        "sourceSha256": "354fffcbbfa93c97c63c8e5a27225993972794063bc94b8e2712504d9e14b823",
+        "passed": 24,
+        "total": 24
+      }
+    ]
+  },
+  "total": 268,
+  "passed": 268,
+  "firstFailures": [
+    "build-kernel-rel/abstraction-validation-fqba909q/results.json",
+    "build-kernel-rel/abstraction-validation-_ru76d93/results.json",
+    "build-kernel-rel/abstraction-validation-akeogsh3/results.json",
+    "build-kernel-rel/config-contracts-before.log"
+  ]
+}

@@ -1,3 +1,4 @@
+#include "scheduler_test_mode.h"
 // BxTcpServer 连接生命周期回归测试(阶段3)
 // =======================================
 // 守护连接表 / stop / drain / maxConnections:
@@ -52,7 +53,12 @@ static int connect_client(uint16_t port) {
     return fd;
 }
 
-static const uint16_t PORT = 18421;
+static uint16_t bound_port(const bronx::BxTcpServer::ptr& server) {
+    auto sockets = server->getSocks();
+    if (sockets.empty()) return 0;
+    auto address = std::dynamic_pointer_cast<bronx::BxIpAddress>(sockets.front()->getLocalAddress());
+    return address ? address->getPort() : 0;
+}
 
 static uint16_t reserve_port(std::unique_ptr<int, void(*)(int*)>& holder) {
     int fd = socket(AF_INET, SOCK_STREAM, 0);
@@ -73,9 +79,9 @@ static uint16_t reserve_port(std::unique_ptr<int, void(*)(int*)>& holder) {
 
 // 1. 连接计数增减 + stop 归零
 static void test_count_and_stop() {
-    bronx::BxIoManager iom(2);
+    bronx::BxIoManager iom(2, "", false, bronx_test::schedulerMode());
     HoldServer::ptr server(new HoldServer(&iom, &iom));
-    auto addr = bronx::BxAddress::LookupAny("127.0.0.1:" + std::to_string(PORT));
+    auto addr = bronx::BxAddress::LookupAny("127.0.0.1:0");
     TEST_CHECK_MSG(server->bind(addr), "bind failed");
     server->start();
     usleep(100 * 1000);
@@ -83,7 +89,7 @@ static void test_count_and_stop() {
     // 建立 3 个客户端
     std::vector<int> clients;
     for(int i = 0; i < 3; ++i){
-        int fd = connect_client(PORT);
+        int fd = connect_client(bound_port(server));
         TEST_CHECK_MSG(fd >= 0, "client connect failed");
         if(fd >= 0) clients.push_back(fd);
     }
@@ -91,7 +97,7 @@ static void test_count_and_stop() {
     TEST_CHECK_EQ((int)server->getActiveConnectionCount(), 3);
 
     // 关掉 1 个客户端 → 活跃数降到 2
-    close(clients[0]);
+    if (!clients.empty()) close(clients[0]);
     usleep(200 * 1000);
     TEST_CHECK_EQ((int)server->getActiveConnectionCount(), 2);
 
@@ -105,18 +111,18 @@ static void test_count_and_stop() {
 
 // 2. maxConnections=1 拒绝超额连接
 static void test_max_connections() {
-    bronx::BxIoManager iom(2);
+    bronx::BxIoManager iom(2, "", false, bronx_test::schedulerMode());
     HoldServer::ptr server(new HoldServer(&iom, &iom));
     bronx::TcpServerOptions opt;
     opt.maxConnections = 1;
     server->setOptions(opt);
-    auto addr = bronx::BxAddress::LookupAny("127.0.0.1:" + std::to_string(PORT + 1));
+    auto addr = bronx::BxAddress::LookupAny("127.0.0.1:0");
     TEST_CHECK_MSG(server->bind(addr), "bind failed");
     server->start();
     usleep(100 * 1000);
 
-    int c1 = connect_client(PORT + 1);
-    int c2 = connect_client(PORT + 1);   // 第二个应被服务端 accept 后立即 close
+    int c1 = connect_client(bound_port(server));
+    int c2 = connect_client(bound_port(server));   // 第二个应被服务端 accept 后立即 close
     usleep(300 * 1000);
 
     // 活跃连接不超过 1
@@ -133,14 +139,14 @@ static void test_max_connections() {
 
 // 3. drain 置位 + 超时强关
 static void test_drain() {
-    bronx::BxIoManager iom(2);
+    bronx::BxIoManager iom(2, "", false, bronx_test::schedulerMode());
     HoldServer::ptr server(new HoldServer(&iom, &iom));
-    auto addr = bronx::BxAddress::LookupAny("127.0.0.1:" + std::to_string(PORT + 2));
+    auto addr = bronx::BxAddress::LookupAny("127.0.0.1:0");
     TEST_CHECK_MSG(server->bind(addr), "bind failed");
     server->start();
     usleep(100 * 1000);
 
-    int c = connect_client(PORT + 2);
+    int c = connect_client(bound_port(server));
     usleep(200 * 1000);
     TEST_CHECK_EQ((int)server->getActiveConnectionCount(), 1);
 
@@ -158,9 +164,9 @@ static void test_drain() {
 static void test_idle_drain() {
     uint64_t cost = 0;
     {
-        bronx::BxIoManager iom(1);
+        bronx::BxIoManager iom(1, "", false, bronx_test::schedulerMode());
         HoldServer::ptr server(new HoldServer(&iom, &iom));
-        auto addr = bronx::BxAddress::LookupAny("127.0.0.1:" + std::to_string(PORT + 3));
+        auto addr = bronx::BxAddress::LookupAny("127.0.0.1:0");
         TEST_CHECK_MSG(server->bind(addr), "bind failed");
         server->start();
         usleep(100 * 1000);
@@ -179,7 +185,7 @@ static void test_idle_drain() {
 
 // drain 和 stop 会分别投到 acceptWorker,多 worker 时也只能有一个任务取走监听 socket。
 static void test_drain_then_stop_concurrently() {
-    bronx::BxIoManager iom(4);
+    bronx::BxIoManager iom(4, "", false, bronx_test::schedulerMode());
     for(int i = 0; i < 20; ++i) {
         HoldServer::ptr server(new HoldServer(&iom, &iom));
         auto addr = bronx::BxAddress::LookupAny("127.0.0.1:0");
@@ -198,7 +204,7 @@ static void test_drain_then_stop_concurrently() {
 
 // 4. 多地址 bind 失败时必须回填 fails,并清理已经成功绑定的监听 socket
 static void test_bind_fail_cleanup() {
-    bronx::BxIoManager iom(1);
+    bronx::BxIoManager iom(1, "", false, bronx_test::schedulerMode());
     std::unique_ptr<int, void(*)(int*)> holder(nullptr, [](int* p){
         if(p){
             close(*p);

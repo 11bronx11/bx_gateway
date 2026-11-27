@@ -14,24 +14,29 @@ using namespace bronx;
 
 // ① affinity 回读
 static void test_affinity() {
-    unsigned hw = std::thread::hardware_concurrency();
-    if (hw == 0) { TEST_CHECK_MSG(true, "no hw concurrency info, skip"); return; }
+    cpu_set_t allowed;
+    CPU_ZERO(&allowed);
+    TEST_CHECK_EQ(sched_getaffinity(0, sizeof(allowed), &allowed), 0);
+    int selected = -1;
+    for (int cpu = 0; cpu < CPU_SETSIZE; ++cpu)
+        if (CPU_ISSET(cpu, &allowed)) { selected = cpu; break; }
+    TEST_CHECK(selected >= 0);
+    if (selected < 0) return;
     std::atomic<int> boundCore{-1};
     BxThreadOptions opts;
-    opts.cpuAffinity = 0;   // 绑到核 0
+    opts.cpuAffinity = selected;
     BxThread t([&]{
         cpu_set_t set;
         CPU_ZERO(&set);
         if (pthread_getaffinity_np(pthread_self(), sizeof(set), &set) == 0) {
             // 期望只含核 0
-            boundCore.store(CPU_ISSET(0, &set) && CPU_COUNT(&set) == 1 ? 0 : -2);
+            boundCore.store(CPU_ISSET(selected, &set) && CPU_COUNT(&set) == 1 ? selected : -2);
         }
     }, "aff", opts);
     t.join();
     // 成功绑核=0,或环境不允许(-2/-1):best-effort,只要不崩即算通过;绑上则强断言
     int bc = boundCore.load();
-    TEST_CHECK_MSG(bc == 0 || bc == -2 || bc == -1, "affinity readback sane");
-    if (bc == 0) TEST_CHECK_MSG(true, "affinity bound to core 0 confirmed");
+    TEST_CHECK_EQ(bc, selected);
 }
 
 // ② stop_token 协作退出

@@ -1,216 +1,336 @@
 #include "exec.h"
-#include "log.h"
+#include "config.h"
 #include "macro.h"
-#include "util.h"
+#include "log.h"
 #include "io_hook.h"
+#include "util.h"
+#include <algorithm>
+#include <cerrno>
+#include <cstdlib>
+#include <poll.h>
+#include <stdexcept>
+#include <system_error>
 #include <thread>
+#include <sys/eventfd.h>
+#include <unistd.h>
 
+namespace bronx {
 
+template<>
+class LexicalCast<std::string, BxScheduler::Mode> {
+public:
+    BxScheduler::Mode operator()(const std::string& value) const {
+        if (value == "shared") return BxScheduler::Mode::SharedFifo;
+        if (value == "work_stealing") return BxScheduler::Mode::WorkStealing;
+        throw std::invalid_argument("scheduler.mode must be shared or work_stealing");
+    }
+};
 
-namespace bronx{
+template<>
+class LexicalCast<BxScheduler::Mode, std::string> {
+public:
+    std::string operator()(BxScheduler::Mode mode) const {
+        return mode == BxScheduler::Mode::WorkStealing ? "work_stealing" : "shared";
+    }
+};
 
-static BxLogger::ptr g_logger = BRONX_LOG_NAME("system");
+static const auto g_scheduler_mode = BxConfig::Lookup<BxScheduler::Mode>(
+    "scheduler.mode", BxScheduler::Mode::SharedFifo,
+    "shared or work_stealing; read when a scheduler is constructed");
 
-static thread_local BxScheduler* t_scheduler = nullptr;      // 本线程所属调度器
-static thread_local BxFiber* t_scheduler_fiber = nullptr;    // 本线程调度协程
+BxScheduler::Mode BxScheduler::DefaultMode() { return g_scheduler_mode->getValue(); }
 
+static thread_local BxScheduler* t_scheduler = nullptr;
+static thread_local BxFiber* t_scheduler_fiber = nullptr;
+static thread_local size_t t_worker = 0;
 
-// 创建者不参与调度,只管 start/stop 和等停;threads 就是 worker 数。
-BxScheduler::BxScheduler(size_t threads, const std::string& name)
-    : name_(name){
+BxScheduler::Worker::Worker() {
+    wakeFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+    if (wakeFd < 0) throw std::system_error(errno, std::generic_category(), "eventfd");
+}
+BxScheduler::Worker::~Worker() { close(wakeFd); }
 
-    BRONX_ASSERT(threads > 0);
+BxScheduler::BxScheduler(size_t threads, const std::string& name, Mode mode)
+    : name_(name), threadCount_(threads), mode_(mode) {
+    if (!threads) throw std::invalid_argument("scheduler needs at least one worker");
     BxThread::SetName(name_);
-    threadCount_ = threads;
-}
-
-BxScheduler::~BxScheduler(){
-    BRONX_ASSERT(stopping_);
-    if(t_scheduler == Current()){
-        t_scheduler = nullptr;
+    for (size_t i = 0; i < threads; ++i) {
+        workers_.push_back(std::make_unique<Worker>());
+        workers_.back()->victim = i;
     }
 }
 
-BxScheduler* BxScheduler::Current(){
-    return t_scheduler;
-}
+BxScheduler::~BxScheduler() { BRONX_ASSERT(stopping_); }
+BxScheduler* BxScheduler::Current() { return t_scheduler; }
+BxFiber* BxScheduler::RootFiber() { return t_scheduler_fiber; }
 
-BxFiber* BxScheduler::RootFiber(){
-    return t_scheduler_fiber;
-}
-
-void BxScheduler::start(bool bindWorkers){
-    MutexType::Lock lock(mutex_);
-    if(stopping_){
-        BRONX_LOG_ERROR(g_logger) << "Schduler is stopped";
-        return;
-    }
-    BRONX_ASSERT(threads_.empty());
-    threads_.resize(threadCount_);
-    unsigned ncpu = std::thread::hardware_concurrency();
-    for(size_t i = 0; i < threadCount_; ++i){
-        std::string tname = name_ + "_" + std::to_string(i);
-        // 无参 lambda(非 std::bind):bind 结果会吞多余实参,同时可转 void()/void(stop_token)
-        // 两个 BxThread 重载 → 歧义;lambda 无此问题。
-        auto body = [this]{ run(); };
-        if(bindWorkers && ncpu > 0){
-            // worker i 绑到核 i%ncpu(best-effort:BxThread 内设不上只告警)
-            BxThreadOptions opts;
-            opts.cpuAffinity = (int)(i % ncpu);
-            threads_[i].reset(new BxThread(body, tname, opts));
-        } else {
-            threads_[i].reset(new BxThread(body, tname));
+// A migratable Fiber frame must not cache a worker's TLS address.
+[[gnu::noinline]] size_t BxScheduler::route(int thread) const {
+    if (thread != -1) {
+        for (size_t i = 0; i < threadCount_; ++i) {
+            if (workers_[i]->thread.load() == thread)
+                return mode_ == Mode::SharedFifo || threadCount_ == 1 ? threadCount_ : i;
         }
-        // BxThread 构造里有信号量,返回时线程已跑起来,拿 id 是安全的
-        threadIds_.push_back(threads_[i]->getId());
+        return threadCount_ + 1;
+    }
+    if (mode_ == Mode::WorkStealing && threadCount_ > 1 && Current() == this)
+        return t_worker;
+    return threadCount_;
+}
+
+void BxScheduler::start(bool bindWorkers) {
+    MutexType::Lock lock(mutex_);
+    if (started_ || stopping_) return;
+    started_ = true;
+    const unsigned ncpu = std::thread::hardware_concurrency();
+    for (size_t i = 0; i < threadCount_; ++i) {
+        auto body = [this, i] { run(i); };
+        const auto name = name_ + "_" + std::to_string(i);
+        BxThreadOptions opts;
+        if (bindWorkers && ncpu) opts.cpuAffinity = int(i % ncpu);
+        threads_.push_back(std::make_shared<BxThread>(body, name, opts));
+        workers_[i]->thread = threads_.back()->getId();
     }
 }
 
-
-// stopping + 队列空 + 无活跃线程,才算真停了
-bool BxScheduler::stopped(){
-    MutexType::Lock lock(mutex_);
-    return stopping_ && tasks_.empty() && (activeThreadCount_ == 0);
+size_t BxScheduler::getTaskCount() {
+    size_t count = 0;
+    for (size_t i = 0; i <= threadCount_; ++i) {
+        auto& queue = queueAt(i);
+        MutexType::Lock lock(queue.mutex);
+        count += queue.tasks.size();
+    }
+    return count;
 }
 
-// 基类空实现,派生类(BxIoManager)覆写
-void BxScheduler::wakeup(){
+BxScheduler::QueueStats BxScheduler::getQueueStats() const {
+    QueueStats stats;
+    for (const auto& worker : workers_) {
+        stats.local += worker->local.load(std::memory_order_relaxed);
+        stats.injected += worker->injected.load(std::memory_order_relaxed);
+        stats.stealAttempts += worker->stealAttempts.load(std::memory_order_relaxed);
+        stats.stolen += worker->stolen.load(std::memory_order_relaxed);
+    }
+    return stats;
 }
 
+bool BxScheduler::stopped() {
+    if (closed_) return true;
+    if (!stopping_) return false;
+    // Lock order is injection -> workers. Dequeue and Reactor handoff publish
+    // active work under these same locks before removing pending work.
+    MutexType::Lock shared(injection_.mutex);
+    std::vector<std::unique_lock<MutexType>> locks;
+    locks.reserve(threadCount_);
+    for (auto& worker : workers_) locks.emplace_back(worker->queue.mutex);
+    if (!injection_.tasks.empty() || activeThreadCount_ || hasPendingWork()) return false;
+    for (const auto& worker : workers_) if (!worker->queue.tasks.empty()) return false;
+    closed_ = true;
+    return true;
+}
 
-void BxScheduler::stop(){
-    // Stop/join is a management-thread operation. Check before derived
-    // cleanup so a worker cannot block waiting for its own consumers.
-    BRONX_ASSERT(Current() != this);
-    beforeStop();
-    if(stopped()){
+bool BxScheduler::beginEventBatch() {
+    MutexType::Lock lock(injection_.mutex);
+    if (closed_) return false;
+    ++activeThreadCount_;
+    return true;
+}
+
+void BxScheduler::endWork(bool notify) {
+    --activeThreadCount_;
+    if (notify && (stopping_ || pendingResumes_ != 0)) wakeAll();
+}
+
+bool BxScheduler::signalWorker(size_t index) {
+    auto& worker = *workers_[index];
+    if (!worker.waiting.exchange(false)) return false;
+    const uint64_t one = 1;
+    ssize_t rc;
+    do { rc = write(worker.wakeFd, &one, sizeof(one)); } while (rc < 0 && errno == EINTR);
+    if (rc != sizeof(one) && !(rc < 0 && errno == EAGAIN)) std::abort();
+    return true;
+}
+
+void BxScheduler::wakeForTasks(size_t preferred, int thread, size_t count) {
+    if (thread != -1) {
+        for (size_t i = 0; i < threadCount_; ++i)
+            if (workers_[i]->thread == thread) { signalWorker(i); return; }
         return;
     }
-    stopping_ = true;
-
-    for(size_t i = 0; i < threadCount_; ++i){
-        wakeup();
-    }
-
-    std::vector<BxThread::ptr> thrs;
-    {
-        MutexType::Lock lock(mutex_);
-        thrs.swap(threads_);
-    }
-    for(auto& thr : thrs){
-        thr->join();
-    }
+    if (!hasIdleWorker()) return;
+    const size_t start = preferred < threadCount_ ? preferred : 0;
+    for (size_t n = 0; n < threadCount_ && count; ++n)
+        if (signalWorker((start + n) % threadCount_)) --count;
 }
 
-// 基类 idle:没停就一直让出
-void BxScheduler::idle(){
-    while(!stopped()){
+void BxScheduler::wakeup() { wakeForTasks(threadCount_, -1, 1); }
+void BxScheduler::wakeAll() {
+    for (size_t i = 0; i < threadCount_; ++i) signalWorker(i);
+}
+
+int BxScheduler::waitForEvents(int epfd, epoll_event* events, int count, int timeout) {
+    pollfd fds[2]{{workers_[t_worker]->wakeFd, POLLIN, 0}, {epfd, POLLIN, 0}};
+    const int rc = poll(fds, epfd < 0 ? 1 : 2, timeout);
+    if (rc < 0) return rc;
+    if (fds[0].revents & POLLIN) {
+        uint64_t value;
+        ssize_t size;
+        do { size = read(fds[0].fd, &value, sizeof(value)); } while (size < 0 && errno == EINTR);
+        if (size != sizeof(value) && !(size < 0 && errno == EAGAIN)) std::abort();
+    }
+    return epfd < 0 ? 0 : epoll_wait(epfd, events, count, 0);
+}
+
+void BxScheduler::stop() {
+    if (Current() == this) throw std::logic_error("stop must run outside its scheduler");
+    std::lock_guard joinLock(stopMutex_);
+    if (closed_ && threads_.empty()) return;
+    start();
+    beforeStop();
+    stopping_ = true;
+    wakeAll();
+    for (auto& thread : threads_) thread->join();
+    threads_.clear();
+}
+
+void BxScheduler::idle() {
+    while (!stopped()) {
+        waitForEvents(-1, nullptr, 0, -1);
         BxFiber::yieldToSched();
     }
 }
 
+bool BxScheduler::takeLocked(Queue& queue, int thread, bool thief, ScheduleTask& task) {
+    auto it = queue.tasks.begin();
+    while (it != queue.tasks.end()) {
+        if (it->thread != -1 && (thief || it->thread != thread)) { ++it; continue; }
+        if (it->fiber) {
+            if (it->fiber->getState() == BxFiber::FINISHED) {
+                if (it->awaitingPublication) --pendingResumes_;
+                it = queue.tasks.erase(it);
+                continue;
+            }
+            if (!it->fiber->tryActivate()) {
+                if (!it->awaitingPublication) {
+                    it->awaitingPublication = true;
+                    ++pendingResumes_;
+                }
+                // Pair retry registration with endWork's publication wakeup.
+                if (it->fiber->getState() != BxFiber::ACTIVE) continue;
+                ++it;
+                continue;
+            }
+        }
+        if (it->awaitingPublication) --pendingResumes_;
+        ++activeThreadCount_;
+        task = std::move(*it);
+        queue.tasks.erase(it);
+        return true;
+    }
+    return false;
+}
 
-void BxScheduler::run(){
-    // 本线程开 hook,退出时还原(RAII)
-    bool old_hook = is_hook_enable();
+bool BxScheduler::takeLocal(size_t index, bool thief, ScheduleTask& task) {
+    auto& worker = *workers_[index];
+    MutexType::Lock lock(worker.queue.mutex);
+    return takeLocked(worker.queue, worker.thread, thief, task);
+}
+
+bool BxScheduler::takeInjected(size_t index, ScheduleTask& task) {
+    auto& worker = *workers_[index];
+    size_t transferred = 0;
+    bool found;
+    {
+        MutexType::Lock lock(injection_.mutex);
+        found = takeLocked(injection_, worker.thread, false, task);
+        if (found && mode_ == Mode::WorkStealing && threadCount_ > 1) {
+            MutexType::Lock local(worker.queue.mutex);
+            // Bound both lock hold time and external work held by one owner.
+            while (transferred < 15 && !injection_.tasks.empty()) {
+                worker.queue.tasks.push_back(std::move(injection_.tasks.front()));
+                injection_.tasks.pop_front();
+                ++transferred;
+            }
+        }
+    }
+    if (transferred) wakeForTasks(index, -1, transferred);
+    if (found) worker.injected.fetch_add(1, std::memory_order_relaxed);
+    return found;
+}
+
+bool BxScheduler::findTask(size_t index, ScheduleTask& task) {
+    if (mode_ == Mode::SharedFifo || threadCount_ == 1) return takeInjected(index, task);
+    auto& worker = *workers_[index];
+    if (worker.localRuns >= 32) {
+        worker.localRuns = 0;
+        if (takeInjected(index, task)) return true;
+    }
+    if (takeLocal(index, false, task)) {
+        ++worker.localRuns;
+        worker.local.fetch_add(1, std::memory_order_relaxed);
+        return true;
+    }
+    worker.localRuns = 0;
+    if (takeInjected(index, task)) return true;
+    for (size_t n = 0; n < threadCount_; ++n) {
+        worker.victim = (worker.victim + 1) % threadCount_;
+        if (worker.victim == index) continue;
+        worker.stealAttempts.fetch_add(1, std::memory_order_relaxed);
+        if (takeLocal(worker.victim, true, task)) {
+            worker.stolen.fetch_add(1, std::memory_order_relaxed);
+            return true;
+        }
+    }
+    return false;
+}
+
+void BxScheduler::run(size_t index) {
+    const bool oldHook = is_hook_enable();
     set_hook_enable(true);
-    struct HookGuard {
-        bool prev;
-        ~HookGuard(){ set_hook_enable(prev); }
-    } hook_guard{old_hook};
-
-    // 本线程的主协程即调度协程
+    struct Guard {
+        bool hook;
+        ~Guard() {
+            t_scheduler = nullptr;
+            t_scheduler_fiber = nullptr;
+            set_hook_enable(hook);
+        }
+    } guard{oldHook};
     t_scheduler = this;
+    t_worker = index;
     t_scheduler_fiber = BxFiber::Current().get();
-
-    BxFiber::ptr idle_fiber(new BxFiber(std::bind(&BxScheduler::idle, this)));
-    BxFiber::ptr cb_fiber = nullptr;   // 复用同一个协程壳跑不同的 cb
-
-    ScheduleTask task;
-    while(true){
-        task.reset();
-        bool tickle_me = false;
-        {
-            MutexType::Lock lock(mutex_);
-            auto it = tasks_.begin();
-            while(it != tasks_.end()){
-                // 任务指定了别的线程,留给它,顺手 wakeup
-                if((it->thread != -1) && (it->thread != GetThreadId())){
-                    tickle_me = true;
-                    ++it;
-                    continue;
-                }
-
-                BRONX_ASSERT(it->fiber || it->cb);
-
-                if(it->fiber){
-                    if(it->fiber->getState() == BxFiber::FINISHED){
-                        it = tasks_.erase(it);
-                        continue;
-                    }
-                    // 出队时就占用执行权;提前到达的唤醒须等旧 worker 保存完续点。
-                    if(!it->fiber->tryActivate()){
-                        // The producer may have posted just before the fiber
-                        // saved its continuation. Keep the task and keep an
-                        // idle target worker awake until that publication is
-                        // visible; otherwise a consumed ET wakeup can strand
-                        // the task indefinitely.
-                        tickle_me = true;
-                        ++it;
-                        continue;
-                    }
-                }
-
-                task = *it;
-                tasks_.erase(it++);
-                ++activeThreadCount_;
-                break;
-            }
-            // 队列里还有剩,叫醒别的线程一起消化
-            tickle_me |= (it != tasks_.end());
-        }
-
-        if(tickle_me){
-            wakeup();
-        }
-
-        if(task.fiber){
-            task.fiber->resumeActive(); // 已在出队时占用,返回后才可再次调度
-            --activeThreadCount_;
-            if(stopping_){
-                wakeup();
-            }
-            task.reset();
-        } else if(task.cb){
-            if(cb_fiber){
-                cb_fiber->reset(task.cb);
-            } else {
-                cb_fiber.reset(new BxFiber(task.cb));
-            }
-            cb_fiber->resume();
-            --activeThreadCount_;
-            if(stopping_){
-                wakeup();
-            }
-            cb_fiber.reset();
-            task.reset();
-        } else {
-            // 队列空,跑 idle。idle 正常会反复 yield 不终止;它一旦 FINISHED 说明该停了。
-            if(idle_fiber->getState() == BxFiber::FINISHED){
-                // 退出前再 wakeup 一次:wakeup pipe 是 ET,stop() 的多次写会被合并成
-                // 一个边沿只唤醒一个 worker,其余的收不到边沿要等超时兜底。这里逐个接力唤醒。
-                wakeup();
-                break;
-            }
+    workers_[index]->thread = GetThreadId();
+    auto idleFiber = std::make_shared<BxFiber>([this] { idle(); });
+    while (true) {
+        ScheduleTask task;
+        bool found = findTask(index, task);
+        if (!found) {
             ++idleThreadCount_;
-            idle_fiber->resume();
+            workers_[index]->waiting = true;
+            // A post either precedes this full rescan or signals this worker's
+            // persistent eventfd after observing its published sleep intent.
+            found = findTask(index, task);
+            if (found) {
+                workers_[index]->waiting = false;
+                --idleThreadCount_;
+            }
+        }
+        if (found) {
+            if (task.fiber) task.fiber->resumeActive();
+            else {
+                auto callback = std::make_shared<BxFiber>(std::move(task.cb));
+                callback->resume();
+            }
+            endWork();
+        } else {
+            idleFiber->resume();
+            workers_[index]->waiting = false;
             --idleThreadCount_;
+            if (idleFiber->getState() == BxFiber::FINISHED) {
+                wakeAll();
+                break;
+            }
         }
     }
 }
-
-
-
-
 
 }

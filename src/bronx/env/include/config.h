@@ -37,6 +37,15 @@ public:
     }
 };
 
+template<>
+class LexicalCast<std::string, bool>{
+public:
+    bool operator()(const std::string& val){
+        if(val == "0") return false;
+        if(val == "1") return true;
+        return YAML::Load(val).as<bool>();
+    }
+};
 
 // vector -> Yaml格式字符串
 template<typename T>
@@ -60,6 +69,7 @@ class LexicalCast<std::string, std::vector<T>>{
 public:
     std::vector<T> operator()(const std::string str){
         YAML::Node nodes = YAML::Load(str);
+        if(!nodes.IsSequence()) throw std::invalid_argument("expected YAML sequence");
         std::vector<T> vec;
         std::stringstream ss;
         for(const auto& node : nodes){
@@ -96,6 +106,7 @@ class LexicalCast<std::string, std::list<T>>{
 public:
     std::list<T> operator()(const std::string str){
         YAML::Node nodes = YAML::Load(str);
+        if(!nodes.IsSequence()) throw std::invalid_argument("expected YAML sequence");
         std::list<T> lst;
         std::stringstream ss;
         for(const auto& node : nodes){
@@ -129,6 +140,7 @@ class LexicalCast<std::string, std::set<T>>{
 public:
     std::set<T> operator()(const std::string str){
         YAML::Node nodes = YAML::Load(str);
+        if(!nodes.IsSequence()) throw std::invalid_argument("expected YAML sequence");
         std::set<T> st;
         std::stringstream ss;
         for(const auto& node : nodes){
@@ -162,6 +174,7 @@ class LexicalCast<std::string, std::unordered_set<T>>{
 public:
     std::unordered_set<T> operator()(const std::string str){
         YAML::Node nodes = YAML::Load(str);
+        if(!nodes.IsSequence()) throw std::invalid_argument("expected YAML sequence");
         std::unordered_set<T> ust;
         std::stringstream ss;
         for(const auto& node : nodes){
@@ -195,6 +208,7 @@ class LexicalCast<std::string, std::map<std::string, T>>{
 public:
     std::map<std::string, T> operator()(const std::string str){
         YAML::Node nodes = YAML::Load(str);
+        if(!nodes.IsMap()) throw std::invalid_argument("expected YAML map");
         std::map<std::string, T> mp;
         std::stringstream ss;
         for(const auto& node : nodes){
@@ -229,6 +243,7 @@ class LexicalCast<std::string, std::unordered_map<std::string, T>>{
 public:
     std::unordered_map<std::string, T> operator()(const std::string str){
         YAML::Node nodes = YAML::Load(str);
+        if(!nodes.IsMap()) throw std::invalid_argument("expected YAML map");
         std::unordered_map<std::string, T> ump;
         std::stringstream ss;
         for(const auto& node : nodes){
@@ -467,8 +482,8 @@ public:
     // 从Yaml中加载配置
     // 启动期(BxApplication::init)的灌值入口:把 YAML 树拍平为 <小写键, 节点>,
     // 对每个已注册的同名配置项调用 fromString,从而触发其监听器。未注册的键被
-    // 忽略。是配置 -> 各子系统热更新传导链的起点。
-    static void LoadFromYaml(const YAML::Node& root);
+    // 忽略。返回是否所有已注册项都转换成功；失败项保留原值，成功项不回滚。
+    static bool LoadFromYaml(const YAML::Node& root);
 
     // Visit接收一个回调函数cb，对Config管理的所有配置项应用该回调函数
     // 先在读锁内把所有项快照到本地 vector,再出锁逐个回调(便于 cb 内部安全

@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <limits>
+#include <unistd.h>
 
 static bronx::BxLogger::ptr g_logger = BRONX_LOG_ROOT();
 static int g_failed = 0;
@@ -190,7 +191,7 @@ static void test_file_roundtrip(){
         ba.setPosition(0);
         std::string expect = ba.toString();
         char path[128];
-        std::snprintf(path, sizeof(path), "/tmp/ba_strict_%zu.dat", bs);
+        std::snprintf(path, sizeof(path), "/tmp/ba_strict_%d_%zu.dat", int(getpid()), bs);
         ba.setPosition(0);
         EXPECT(ba.writeToFile(path));
         bronx::BxByteArray ba2(bs);
@@ -208,7 +209,8 @@ static void test_file_roundtrip(){
         ba.setPosition(10);
         std::string expect = ba.toString();   // 剩 2 字节
         EXPECT(expect.size() == 2);
-        const char* path = "/tmp/ba_tiny_off.dat";
+        char path[128];
+        std::snprintf(path, sizeof(path), "/tmp/ba_tiny_off_%d.dat", int(getpid()));
         ba.setPosition(10);
         EXPECT(ba.writeToFile(path));
         bronx::BxByteArray ba2(7);
@@ -227,7 +229,7 @@ static void test_file_roundtrip(){
             ba.setPosition(off);
             std::string expect = ba.toString();   // [off, size)
             char path[128];
-            std::snprintf(path, sizeof(path), "/tmp/ba_off_%zu_%zu.dat", bs, off);
+            std::snprintf(path, sizeof(path), "/tmp/ba_off_%d_%zu_%zu.dat", int(getpid()), bs, off);
             ba.setPosition(off);
             EXPECT(ba.writeToFile(path));
             bronx::BxByteArray ba2(bs);

@@ -1,6 +1,7 @@
 #include <cstring>
 #include <unistd.h>
 #include <fcntl.h>
+#include <climits>
 #include "reactor.h"
 #include "log.h"
 #include "macro.h"
@@ -23,33 +24,10 @@ static void ClearFdOwnerIfIdle(int fd, BxIoManager::Event events){
     }
 }
 
-BxIoManager::BxIoManager(size_t thread, const std::string& name, bool bindWorkers)
-    :BxScheduler(thread, name){
-    epfd_ = epoll_create(42);
-    BRONX_ASSERT(epfd_ > 0);
-
-    // wakeup 管道:写端投一字节,epoll_wait 监听读端就被戳醒
-    int rt = pipe(pipefds_);
-    BRONX_ASSERT(!rt);
-
-    epoll_event event;
-    memset(&event, 0, sizeof(epoll_event));
-    event.events = EPOLLIN | EPOLLET;
-    event.data.fd = pipefds_[0];
-
-    // 两端都设非阻塞:读端配合 ET,写端防 wakeup 风暴时阻塞调度线程
-    rt = fcntl(pipefds_[0], F_GETFL, 0);
-    BRONX_ASSERT(rt >= 0);
-    rt = fcntl(pipefds_[0], F_SETFL, rt | O_NONBLOCK);
-    BRONX_ASSERT(!rt)
-
-    rt = fcntl(pipefds_[1], F_GETFL, 0);
-    BRONX_ASSERT(rt >= 0);
-    rt = fcntl(pipefds_[1], F_SETFL, rt | O_NONBLOCK);
-    BRONX_ASSERT(!rt)
-
-    rt = epoll_ctl(epfd_, EPOLL_CTL_ADD, pipefds_[0], &event);
-    BRONX_ASSERT(!rt);
+BxIoManager::BxIoManager(size_t thread, const std::string& name, bool bindWorkers, Mode mode)
+    :BxScheduler(thread, name, mode){
+    epfd_ = epoll_create1(EPOLL_CLOEXEC);
+    BRONX_ASSERT(epfd_ >= 0);
 
     growSlots(32);
     start(bindWorkers);
@@ -58,8 +36,6 @@ BxIoManager::BxIoManager(size_t thread, const std::string& name, bool bindWorker
 BxIoManager::~BxIoManager(){
     stop();
     close(epfd_);
-    close(pipefds_[0]);
-    close(pipefds_[1]);
     for(auto& i : fdContexts_){
         if(i){
             delete i;
@@ -68,15 +44,22 @@ BxIoManager::~BxIoManager(){
 }
 
 std::shared_ptr<TaskScope> BxIoManager::createTaskScope() {
-    auto scope = std::make_shared<TaskScope>(this);
     std::lock_guard<std::mutex> lock(taskScopeMutex_);
+    if (taskScopesClosed_) return nullptr;
+    auto scope = std::make_shared<TaskScope>(this);
     taskScopes_.push_back(scope);
     return scope;
 }
 
 void BxIoManager::beforeStop() {
     std::vector<std::shared_ptr<TaskScope>> scopes;
-    { std::lock_guard<std::mutex> lock(taskScopeMutex_); scopes = taskScopes_; }
+    {
+        std::lock_guard<std::mutex> lock(taskScopeMutex_);
+        taskScopesClosed_ = true;
+        scopes = taskScopes_;
+    }
+    if (scopes.empty()) return;
+    // Close all scopes before waiting for consumer drain on the management thread.
     for (auto& scope : scopes) if (scope) scope->requestClose();
     for (auto& scope : scopes) {
         if (!scope) continue;
@@ -107,6 +90,29 @@ int BxIoManager::armEvent(int fd, Event event, std::function<void()> cb){
         SetFiberErrno(EBADF);
         return -1;
     }
+    if ((event != EV_IN && event != EV_OUT) ||
+        (!cb && (Current() != this || BxFiber::CurrentId() == 0))) {
+        SetFiberErrno(EINVAL);
+        return -1;
+    }
+    if (!beginEventBatch()) {
+        SetFiberErrno(ECANCELED);
+        return -1;
+    }
+    struct WorkGuard {
+        BxIoManager* iom;
+        ~WorkGuard() { iom->endWork(); }
+    } work{this};
+    auto owner = FdMgr::GetInstance()->get(fd, true);
+    std::unique_lock ownerLock(owner->eventMutex());
+    if (owner->isClose()) {
+        SetFiberErrno(EBADF);
+        return -1;
+    }
+    if (owner->getIOManager() && owner->getIOManager() != this) {
+        SetFiberErrno(EBUSY);
+        return -1;
+    }
     FdContext* fd_ctx = nullptr;
     // fd 在范围内读锁就够;要扩容才升写锁
     RWMutexType::ReadLock lockR(mutex_);
@@ -126,10 +132,8 @@ int BxIoManager::armEvent(int fd, Event event, std::function<void()> cb){
     FdContext::MutexType::Lock lock(fd_ctx->mutex);
     // 同一 fd 同方向不能重复注册
     if(fd_ctx->events & event){
-        BRONX_LOG_ERROR(g_logger) << "armEvent assert fd=" << fd
-                                  << " event=" << (EPOLL_EVENTS)event
-                                  << " fd_ctx.event=" << (EPOLL_EVENTS)fd_ctx->events;
-        BRONX_ASSERT(!(fd_ctx->events & event));
+        SetFiberErrno(EEXIST);
+        return -1;
     }
     // 已有事件就 MOD,否则 ADD;用 data.ptr 直接带上 FdContext
     int op = fd_ctx->events ? EPOLL_CTL_MOD : EPOLL_CTL_ADD;
@@ -161,7 +165,7 @@ int BxIoManager::armEvent(int fd, Event event, std::function<void()> cb){
     BRONX_ASSERT(!event_ctx.scheduler && !event_ctx.cb && !event_ctx.fiber);
 
     // cb 为空就把当前协程挂上,事件就绪时恢复它
-    event_ctx.scheduler = BxScheduler::Current();
+    event_ctx.scheduler = this;
     if(cb){
         event_ctx.cb.swap(cb);
     } else {
@@ -173,7 +177,7 @@ int BxIoManager::armEvent(int fd, Event event, std::function<void()> cb){
 
 // 删事件,不触发回调
 bool BxIoManager::dropEvent(int fd, Event event){
-    if(fd < 0){
+    if(fd < 0 || (event != EV_IN && event != EV_OUT)){
         return false;
     }
     RWMutexType::ReadLock lockR(mutex_);
@@ -209,12 +213,13 @@ bool BxIoManager::dropEvent(int fd, Event event){
     ClearFdOwnerIfIdle(fd, fd_ctx->events);
     FdContext::EventContext& event_ctx = fd_ctx->slotOf(event);
     fd_ctx->clearSlot(event_ctx);
+    wakeup();
     return true;
 }
 
 // 取消某事件,并强制触发一次它的回调(用来唤醒挂在上面的协程)
 bool BxIoManager::abortEvent(int fd, Event event){
-    if(fd < 0){
+    if(fd < 0 || (event != EV_IN && event != EV_OUT)){
         return false;
     }
     RWMutexType::ReadLock lockR(mutex_);
@@ -253,6 +258,7 @@ bool BxIoManager::abortEvent(int fd, Event event){
     fd_ctx->fireEvent(event);
     ClearFdOwnerIfIdle(fd, fd_ctx->events);
     --pendingEventCount_;
+    wakeup();
     return true;
 }
 
@@ -302,6 +308,7 @@ bool BxIoManager::abortAll(int fd){
 
     BRONX_ASSERT(fd_ctx->events == 0);
     ClearFdOwnerIfIdle(fd, fd_ctx->events);
+    wakeup();
     return true;
 }
 
@@ -347,24 +354,10 @@ void BxIoManager::FdContext::fireEvent(Event event){
     return;
 }
 
-void BxIoManager::wakeup(){
-    // 往管道写一字节戳醒 epoll_wait。就算此刻看不到 idle 线程也照写:idle 计数和
-    // 进入 epoll_wait 之间有竞态,漏写会让刚阻塞的线程只能等超时才醒,拖慢 stop/cancel。
-    int rt = 0;
-    do{
-        rt = write(pipefds_[1], "T", 1);
-    } while(rt == -1 && errno == EINTR);
-    if(rt == -1 && errno == EAGAIN){
-        return;
-    }
-    BRONX_ASSERT(rt == 1);
-}
-
-bool BxIoManager::stopped(){
+bool BxIoManager::hasPendingWork(){
     // 无在途 IO + 无一次性定时器才可停。循环定时器(心跳/清理等常驻任务)不算,
     // 否则挂了循环定时器 stop() 会永远等不到。
-    return BxScheduler::stopped() && (pendingEventCount_ == 0)
-            && !hasPendingOneShot();
+    return pendingEventCount_ != 0 || hasPendingOneShot();
 }
 
 void BxIoManager::idle(){
@@ -381,19 +374,10 @@ void BxIoManager::idle(){
 
         int events_count = 0;
         do{
-            static const int MAX_TIMEOUT = 5000;
-            // 用下个定时器的剩余时间当超时,但封顶 5s。无定时器时 nextTimeout() 返回 ~0ull,
-            // 若直接转 int 会变 -1 让 epoll_wait 无限阻塞 —— 一旦 stop() 的 wakeup 早于本线程
-            // 进入 epoll_wait,它就永远醒不来复查 stopped(),多线程退出会死锁。所以退化成 5s。
             uint64_t next_raw = nextTimeout();
-            int next_timer;
-            if(next_raw == ~0ull){
-                next_timer = MAX_TIMEOUT;
-            } else {
-                next_timer = (int)std::min(next_raw, (uint64_t)MAX_TIMEOUT);
-            }
-
-            events_count = epoll_wait(epfd_, events, MAX_EVENTS, next_timer);
+            const int next_timer = next_raw == ~0ull ? -1
+                : (int)std::min(next_raw, uint64_t(INT_MAX));
+            events_count = waitForEvents(epfd_, events, MAX_EVENTS, next_timer);
             if(events_count < 0 && errno == EINTR){
                 continue;   // 被信号打断,重试
             } else {
@@ -401,23 +385,16 @@ void BxIoManager::idle(){
             }
         } while(true);
 
+        if (!beginEventBatch()) break;
         // 先把到期定时器任务丢进队列
         std::vector<std::function<void()>> cbs;
         collectExpired(cbs);
         if(!cbs.empty()){
             post(cbs.begin(), cbs.end());
-            cbs.clear();
         }
 
         for(int i = 0; i < events_count; ++i){
             epoll_event& event = events[i];
-
-            // wakeup 管道:内容无意义,ET 模式下读干净即可
-            if(event.data.fd == pipefds_[0]){
-                uint8_t dummy[256];
-                while(read(pipefds_[0], dummy, sizeof(dummy)) > 0);
-                continue;
-            }
 
             // 常规 IO:data.ptr 就是当初存的 FdContext
             FdContext* fd_ctx = (FdContext*)event.data.ptr;
@@ -436,6 +413,7 @@ void BxIoManager::idle(){
             if((real_event & fd_ctx->events) == EV_NONE){
                 continue;
             }
+            real_event &= fd_ctx->events;
 
             // 摘掉本次处理的事件,剩下的重新挂回 epoll
             int left_event = (fd_ctx->events & ~real_event);
@@ -462,6 +440,7 @@ void BxIoManager::idle(){
             ClearFdOwnerIfIdle(fd_ctx->fd, fd_ctx->events);
         }
 
+        endWork(events_count > 0 || !cbs.empty());
         // 这轮事件都丢回队列了,yield 回调度协程去 resume 那些协程,下次 resume 再从头 epoll
         BxFiber::ptr cur = BxFiber::Current();
         auto raw_ptr = cur.get();

@@ -1,3 +1,4 @@
+#include "scheduler_test_mode.h"
 #include "fd_context.h"
 #include "reactor.h"
 #include "test_util.h"
@@ -50,7 +51,7 @@ static void test_hooked_read(CheckedRead read_checked) {
     int received = 0;
     int written = 0;
     {
-        bronx::BxIoManager iom(2);
+        bronx::BxIoManager iom(2, "", false, bronx_test::schedulerMode());
         iom.post([&] {
             while(received < 8) {
                 const auto remaining = sizeof(buffer) - received;

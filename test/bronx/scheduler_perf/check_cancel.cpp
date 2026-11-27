@@ -1,4 +1,5 @@
 #include "reactor.h"
+#include "../scheduler_test_mode.h"
 #include "fd_context.h"
 #include "util.h"
 #include <array>
@@ -29,7 +30,7 @@ int main(int argc, char** argv) {
     std::atomic<bool> entered{false};
     std::atomic<uint64_t> resumedAt{0};
     int result = 0, error = 0, resumedOn = 0;
-    bronx::BxIoManager iom(2);
+    bronx::BxIoManager iom(2, "", false, bronx_test::schedulerMode());
     const auto constructed = nowUs();
     for (int i = 0; i < 2; ++i) iom.post([&, i] {
         workers[i] = bronx::GetThreadId();

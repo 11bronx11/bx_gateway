@@ -5,6 +5,7 @@
 // 这是"整条链路常规可用"的运行证据(非阅读)。
 
 #include "test_util.h"
+#include "scheduler_test_mode.h"
 #include "config.h"
 #include "log.h"
 #include "reactor.h"
@@ -46,6 +47,9 @@ protected:
 static bool client_roundtrip(uint16_t port, const std::string& msg, std::string& reply) {
     int fd = socket(AF_INET, SOCK_STREAM, 0);
     if(fd < 0) return false;
+    timeval timeout{3, 0};
+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
+    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
     sockaddr_in addr{};
     addr.sin_family = AF_INET;
     addr.sin_port = htons(port);
@@ -93,14 +97,16 @@ static void test_config_case_insensitive() {
 
 // 3. 全链路:BxIoManager + BxTcpServer + 真实 client 往返
 static void test_full_chain() {
-    const uint16_t PORT = 18500;
-    bronx::BxIoManager iom(2);
+    bronx::BxIoManager iom(2, "chain", false, bronx_test::schedulerMode());
     EchoServer::ptr server(new EchoServer(&iom, &iom));
-    auto addr = bronx::BxAddress::LookupAny("127.0.0.1:" + std::to_string(PORT));
+    auto addr = bronx::BxAddress::LookupAny("127.0.0.1:0");
     TEST_CHECK_MSG(addr != nullptr, "resolve addr failed");
-    TEST_CHECK_MSG(server->bind(addr), "bind failed");
-    server->start();
-    usleep(150 * 1000);
+    const bool bound = server->bind(addr);
+    TEST_CHECK_MSG(bound, "bind failed");
+    if (!bound) return;
+    const auto PORT = std::dynamic_pointer_cast<bronx::BxIpAddress>(
+        server->getSocks().front()->getLocalAddress())->getPort();
+    TEST_CHECK(server->start());
 
     // 3 次往返,验证 accept→onConnection→recv/send hook 链
     for(int i = 0; i < 3; ++i){
@@ -117,7 +123,7 @@ static void test_full_chain() {
 
     // 干净 stop
     server->stop();
-    usleep(200 * 1000);
+    TEST_CHECK(server->waitDrain(3000));
     TEST_CHECK_EQ((int)server->getActiveConnectionCount(), 0);
 }
 

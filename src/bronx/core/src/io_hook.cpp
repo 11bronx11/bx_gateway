@@ -51,19 +51,24 @@ void set_hook_enable(bool flag){
 }
 
 void hook_init(){
-    static bool is_inited = false;
-    if(is_inited){
-        return;
-    }
-
-// XX(sleep) 展开成 sleep_f = (sleep_fun)dlsym(RTLD_NEXT, "sleep"),
-// 即拿到 libc 里原始的 sleep(绕过我们这层 hook)
-#define XX(name) name ## _f = (name ## _fun)dlsym(RTLD_NEXT, #name);
-    HOOK_FUN(XX);
+    static const bool initialized = [] {
+        auto resolve = [](const char* name, const char* interceptor) {
+#if BRONX_ASAN || BRONX_TSAN
+            // Clang's static runtime lives in the executable, so RTLD_NEXT
+            // skips it. Keep its buffer checks and fd lifecycle bookkeeping.
+            if (auto fn = dlsym(RTLD_DEFAULT, interceptor)) return fn;
+#endif
+            return dlsym(RTLD_NEXT, name);
+        };
+#define XX(name) name ## _f = (name ## _fun)resolve(#name, "__interceptor_" #name);
+        HOOK_FUN(XX);
 #undef XX
+        return true;
+    }();
+    (void)initialized;
 }
 
-static uint64_t s_connect_timeout = -1;
+static std::atomic<uint64_t> s_connect_timeout{uint64_t(-1)};
 
 // 静态对象在 main 之前构造,借此在程序启动时就完成 hook 初始化
 struct _HookIniter
@@ -395,14 +400,17 @@ ssize_t readv(int fd, const struct iovec *iov, int iovcnt){
 }
 
 ssize_t recv(int sockfd, void *buf, size_t len, int flags){
+    if (flags & MSG_DONTWAIT) return return_io(call_io(recv_f, sockfd, buf, len, flags));
     return do_io(sockfd, recv_f, "recv", bronx::BxIoManager::EV_IN, SO_RCVTIMEO, buf, len, flags);
 }
 
 ssize_t recvfrom(int sockfd, void *buf, size_t len, int flags, struct sockaddr *src_addr, socklen_t *addrlen){
+    if (flags & MSG_DONTWAIT) return return_io(call_io(recvfrom_f, sockfd, buf, len, flags, src_addr, addrlen));
     return do_io(sockfd, recvfrom_f, "recvfrom", bronx::BxIoManager::EV_IN, SO_RCVTIMEO, buf, len, flags, src_addr, addrlen);
 }
 
 ssize_t recvmsg(int sockfd, struct msghdr *msg, int flags){
+    if (flags & MSG_DONTWAIT) return return_io(call_io(recvmsg_f, sockfd, msg, flags));
     return do_io(sockfd, recvmsg_f, "recvmsg", bronx::BxIoManager::EV_IN, SO_RCVTIMEO, msg, flags);
 }
 
@@ -437,14 +445,17 @@ ssize_t writev(int fd, const struct iovec *iov, int iovcnt){
 }
 
 ssize_t send(int sockfd, const void *buf, size_t len, int flags){
+    if (flags & MSG_DONTWAIT) return return_io(call_io(send_f, sockfd, buf, len, flags));
     return do_io(sockfd, send_f, "send", bronx::BxIoManager::EV_OUT, SO_SNDTIMEO, buf, len, flags);
 }
 
 ssize_t sendto(int sockfd, const void *buf, size_t len, int flags, const struct sockaddr *dest_addr, socklen_t addrlen){
+    if (flags & MSG_DONTWAIT) return return_io(call_io(sendto_f, sockfd, buf, len, flags, dest_addr, addrlen));
     return do_io(sockfd, sendto_f, "sendto", bronx::BxIoManager::EV_OUT, SO_SNDTIMEO, buf, len, flags, dest_addr, addrlen);
 }
 
 ssize_t sendmsg(int sockfd, const struct msghdr *msg, int flags){
+    if (flags & MSG_DONTWAIT) return return_io(call_io(sendmsg_f, sockfd, msg, flags));
     return do_io(sockfd, sendmsg_f, "sendmsg", bronx::BxIoManager::EV_OUT, SO_SNDTIMEO, msg, flags);
 }
 
@@ -454,6 +465,12 @@ int close(int fd){
     // 直接 close_f 会留下陈旧 BxFdCtx,fd 号复用后新 socket 会被误当成已初始化,搞坏 epoll/hook。
     bronx::BxFdCtx::ptr ctx = bronx::FdMgr::GetInstance()->get(fd);
     if(ctx){
+        std::lock_guard lock(ctx->eventMutex());
+        if (ctx->isClose()) {
+            bronx::SetFiberErrno(EBADF);
+            return -1;
+        }
+        ctx->markClosed();
         // abortAll 要路由到真正持有该 fd 事件的 owner(armEvent 时登记的),
         // 不能用当前线程的 Current()——可能为空或是别的 manager,导致协程唤不醒、epoll 残留。
         bronx::BxIoManager* iom = ctx->getIOManager();
@@ -464,6 +481,7 @@ int close(int fd){
             iom->abortAll(fd);
         }
         bronx::FdMgr::GetInstance()->del(fd);
+        return close_f(fd);
     }
     return close_f(fd);
 }

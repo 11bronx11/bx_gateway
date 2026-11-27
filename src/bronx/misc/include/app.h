@@ -20,7 +20,8 @@ public:
     bool init(int argc, char** argv);
     /// 运行:装信号线程→onStart 起服务→挂起主线程等停。返回进程退出码。
     int  run();
-    /// 触发优雅停机:CAS 置位 stopping_(仅一次)→onStop→唤醒主线程。可被任意线程调用。
+    /// Nonblocking stop request from any thread. run() joins lifecycle phases
+    /// on its management thread, after onStart has returned.
     void stop();
     /// 热加载配置:重新 loadConfig 成功后回调 onReload。由 SIGHUP 触发。
     void reload();
@@ -32,11 +33,12 @@ protected:
     virtual bool onStart()  { return true; }
     /// 用户钩子:停机时调用,在此 stop 服务、回收资源。
     virtual void onStop()   {}
-    /// 停机第一阶段:业务停止接入并释放 CPU 任务生产者,默认兼容旧 onStop。
+    /// First stop phase on the run() thread: close producers and drain scopes
+    /// while the CPU pool and Reactors are still available. Defaults to onStop.
     virtual void onStopBegin() { onStop(); }
     /// CPU pool 排干后调用,业务可在此停止 IO manager。
     virtual void onStopEnd() {}
-    /// 用户钩子:收到 SIGHUP 且配置重载成功后调用。
+    /// 用户钩子:收到 SIGHUP 且配置重载成功后调用；异常记录后保留信号循环。
     virtual void onReload() {}
 
     /// 子类构造时调用,设置必须存在的框架配置文件或目录。

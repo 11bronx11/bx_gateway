@@ -1,4 +1,5 @@
 #include "reactor.h"
+#include "../scheduler_test_mode.h"
 #include "util.h"
 #include <chrono>
 #include <condition_variable>
@@ -15,7 +16,7 @@ int main() {
             std::condition_variable cv;
             std::set<int> arrived;
             bool release = false;
-            bronx::BxIoManager iom(workers);
+            bronx::BxIoManager iom(workers, "", false, bronx_test::schedulerMode());
             const auto begin = Clock::now();
             for (size_t i = 0; i < workers; ++i) iom.post([&] {
                 std::unique_lock lock(mutex);

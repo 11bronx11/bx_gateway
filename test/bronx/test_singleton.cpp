@@ -3,6 +3,7 @@
 //  ② LazySingleton 并发 GetInstance 仅构造一次(call_once)
 //  ③ AtShutdown 进程退出按 LIFO(后注册先跑)执行 —— fork 子进程验回放顺序
 #include "singleton.h"
+#include "test_paths.h"
 #include "test_util.h"
 #include <thread>
 #include <vector>
@@ -41,7 +42,8 @@ static void test_call_once() {
 
 // ③ AtShutdown LIFO:子进程注册 1,2,3 号回调,退出时应按 3,2,1 写入文件
 static void test_shutdown_lifo() {
-    const char* path = "/tmp/bronx_shutdown_order.txt";
+    const auto name = bronx_test::tempPath("shutdown_order.txt");
+    const char* path = name.c_str();
     ::remove(path);
     pid_t pid = fork();
     TEST_CHECK_MSG(pid >= 0, "fork ok");

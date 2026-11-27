@@ -48,11 +48,12 @@ static void ListAllMember(const std::string& prefix,
 // 从 YAML 灌配置,热更新传导链就从这起(启动期 BxApplication::init 调)。
 // 拍平成键值对后,逐项找已注册的同名配置项 fromString 灌进去,值变了会顺带回放监听器
 // (比如日志层据 "logs" 重建 appender)。没注册过的键直接跳过。
-void BxConfig::LoadFromYaml(const YAML::Node& root){
+bool BxConfig::LoadFromYaml(const YAML::Node& root){
     // 将Yaml的树状结构拍平为list（方便遍历）
     // <name, yaml_node>
     std::list<std::pair<std::string, const YAML::Node>> all_nodes;
     ListAllMember("", root, all_nodes);
+    bool success = true;
 
     // 遍历Yaml，逐个解析配置项
     for(auto& item : all_nodes){
@@ -68,15 +69,16 @@ void BxConfig::LoadFromYaml(const YAML::Node& root){
         // 从字符串获取配置项var的值
         if(var){
             if(item.second.IsScalar()){
-                var->fromString(item.second.Scalar());
+                success = var->fromString(item.second.Scalar()) && success;
             } else {
                 std::stringstream ss;
                 ss << item.second;
                 // ss.str()为Yaml格式的字符串，交给fromString来解析
-                var->fromString(ss.str());
+                success = var->fromString(ss.str()) && success;
             }
         }
     }
+    return success;
 }
 
 

@@ -56,6 +56,7 @@ static bool initStackPool(){
 
 // 主协程:不分配栈,直接接管当前执行流,id=0。
 BxFiber::BxFiber(){
+    sanitizer_.init(nullptr, 0);
     state_ = ACTIVE;
     SetCurrent(this);
     id_ = 0;
@@ -80,6 +81,7 @@ BxFiber::BxFiber(std::function<void()> cb, size_t stacksize)
         std::abort();
     }
     ctx_.make(stack_, stacksize_, &entryTrampoline);
+    sanitizer_.init(stack_, stacksize_);
     ++s_fiber_count;
 }
 
@@ -108,8 +110,12 @@ void BxFiber::reset(std::function<void()> cb){
         BRONX_ASSERT2(false, "cannot reset a main or active fiber stack");
         std::abort();
     }
+    if (state_ != FINISHED && caller_fctx_) {
+        throw std::logic_error("cannot reset a suspended fiber with live stack frames");
+    }
 
     cb_ = cb;
+    sanitizer_.reset(stack_, stacksize_);
     ctx_.make(stack_, stacksize_, &entryTrampoline);
     caller_fctx_ = nullptr;
     finished_ = false;
@@ -135,7 +141,8 @@ void BxFiber::resumeActive(){
     BxFiber* caller = Current().get();
     // 调用方这次往返始终在同一 worker;迁移的 yield 栈帧不得缓存 TLS 地址。
     SetCurrent(this);
-    transfer_t transfer = BxCtx::jump(ctx_.get(), nullptr);
+    caller_ = caller;
+    transfer_t transfer = caller->sanitizer_.jump(sanitizer_, ctx_.get());
     ctx_.set(transfer.fctx);
     SetCurrent(caller);
     // 必须先离开子协程栈并保存续点,其他 worker 才能获得执行权。
@@ -145,7 +152,8 @@ void BxFiber::resumeActive(){
 void BxFiber::yield(){
     BRONX_ASSERT(state_ == ACTIVE);
     BRONX_ASSERT(caller_fctx_);
-    transfer_t transfer = BxCtx::jump(caller_fctx_, nullptr);
+    transfer_t transfer = sanitizer_.jump(
+        caller_->sanitizer_, caller_fctx_, finished_);
     caller_fctx_ = transfer.fctx;
 }
 
@@ -182,6 +190,7 @@ uint64_t BxFiber::AliveCount(){
 
 void BxFiber::entryTrampoline(transfer_t transfer){
     BxFiber::ptr cur = Current();
+    cur->sanitizer_.finish();
     BRONX_ASSERT(cur);
     cur->caller_fctx_ = transfer.fctx;
     try{

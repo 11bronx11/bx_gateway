@@ -1,3 +1,4 @@
+#include "scheduler_test_mode.h"
 // BxSocket/Stream 返回值语义回归测试(阶段4)
 // =========================================
 // 守护 stream.h 文档化的返回值契约:
@@ -14,6 +15,7 @@
 #include <unistd.h>
 #include <atomic>
 #include <cerrno>
+#include <climits>
 
 static bronx::BxLogger::ptr g_logger = BRONX_LOG_ROOT();
 
@@ -35,7 +37,7 @@ static void test_readfix_success() {
 
     std::atomic<int> off_val{-999};
     {
-        bronx::BxIoManager iom(2);
+        bronx::BxIoManager iom(2, "", false, bronx_test::schedulerMode());
         iom.post([&](){
             char buf[8];
             // 对端分两次写,验证半包累计
@@ -64,7 +66,7 @@ static void test_read_peer_close() {
 
     std::atomic<int> rt_val{-999};
     {
-        bronx::BxIoManager iom(2);
+        bronx::BxIoManager iom(2, "", false, bronx_test::schedulerMode());
         iom.post([&](){
             // 对端 50ms 后关闭
             iom.addTimer(50, [&](){ close_registered_fd(sv[1]); }, false);
@@ -87,7 +89,7 @@ static void test_recv_timeout_errno() {
 
     std::atomic<int> rt_val{-999}, err_val{0};
     {
-        bronx::BxIoManager iom(1);
+        bronx::BxIoManager iom(1, "", false, bronx_test::schedulerMode());
         iom.post([&](){
             timeval tv{0, 120 * 1000};
             setsockopt(sv[0], SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
@@ -114,6 +116,13 @@ static void test_stream_notconn() {
     int r = ss.read(buf, sizeof(buf));
     TEST_CHECK_MSG(r < 0, "read on unconnected stream should return <0, got " << r);
     TEST_CHECK_MSG(errno == ENOTCONN, "errno should be ENOTCONN, got " << errno);
+    const auto huge = size_t(INT_MAX) + 1;
+    TEST_CHECK(ss.readExact(buf, huge) == -1 && bronx::GetFiberErrno() == EOVERFLOW);
+    TEST_CHECK(ss.writeExact(buf, huge) == -1 && bronx::GetFiberErrno() == EOVERFLOW);
+    TEST_CHECK(ss.readExact(bronx::BxByteArray::ptr{}, huge) == -1 && bronx::GetFiberErrno() == EOVERFLOW);
+    TEST_CHECK(ss.writeExact(bronx::BxByteArray::ptr{}, huge) == -1 && bronx::GetFiberErrno() == EOVERFLOW);
+    TEST_CHECK(ss.read(bronx::BxByteArray::ptr{}, 1) == -1 && bronx::GetFiberErrno() == EINVAL);
+    TEST_CHECK(ss.write(bronx::BxByteArray::ptr{}, 1) == -1 && bronx::GetFiberErrno() == EINVAL);
 }
 
 int main() {

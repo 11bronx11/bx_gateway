@@ -1,4 +1,5 @@
 #include "reactor.h"
+#include "../scheduler_test_mode.h"
 #include "util.h"
 #include <array>
 #include <atomic>
@@ -17,7 +18,7 @@ int main() {
     };
     std::array<State, 4> state;
     std::barrier ready(4);
-    bronx::BxIoManager iom(4);
+    bronx::BxIoManager iom(4, "", false, bronx_test::schedulerMode());
     for (size_t i = 0; i < state.size(); ++i) iom.post([&, i] {
         const int target = bronx::GetThreadId();
         ready.arrive_and_wait();

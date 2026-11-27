@@ -1,4 +1,5 @@
 #include "stack_pool.h"
+#include "fiber_sanitizer.h"
 #include <sys/mman.h>
 #include <unistd.h>
 #include <limits>
@@ -125,6 +126,7 @@ void BxStackAllocator::Dealloc(void* usable, size_t size){
     if(!usable || size == 0){
         return;
     }
+    detail::FiberSanitizer::unpoisonStack(usable, size);
     void* base = (char*)usable - GuardBytes();   // 回推 mmap 基址
 
     // 池未满就入池复用,否则真 munmap

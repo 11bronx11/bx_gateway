@@ -1,3 +1,4 @@
+#include "scheduler_test_mode.h"
 // cancel / timeout 竞态回归测试(阶段2)
 // =====================================
 // 守护 hook/BxIoManager 的 cancel-generation 修复(memory: hook-iom-cancel-races):
@@ -44,7 +45,7 @@ static void test_read_cancel_wakes() {
     std::atomic<int>  read_rt{999};
     uint64_t t0 = bronx_test::now_ms();
     {
-        bronx::BxIoManager iom(2);
+        bronx::BxIoManager iom(2, "", false, bronx_test::schedulerMode());
         // 协程A:对 sv[0] read,对端不发数据 → 阻塞等待 READ
         iom.post([&](){
             char buf[16];
@@ -78,7 +79,7 @@ static void test_recv_timeout() {
     std::atomic<int> err_val{0};
     uint64_t t0 = bronx_test::now_ms();
     {
-        bronx::BxIoManager iom(1);
+        bronx::BxIoManager iom(1, "", false, bronx_test::schedulerMode());
         iom.post([&](){
             // 设 recv 超时 150ms,对端不发 → 应超时返回
             struct timeval tv{0, 150 * 1000};
@@ -111,7 +112,7 @@ static void test_socket_cancel_from_foreign_thread() {
 
     uint64_t t0 = bronx_test::now_ms();
     {
-        bronx::BxIoManager iom(2);
+        bronx::BxIoManager iom(2, "", false, bronx_test::schedulerMode());
         iom.post([&](){
             auto server = bronx::BxSocket::MakeTcpSocket();
             TEST_CHECK(server->bind(bronx::BxIpAddress::Create("127.0.0.1", 0)));

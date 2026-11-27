@@ -1,4 +1,7 @@
 #include "stream.h"
+#include "fiber.h"
+#include <cerrno>
+#include <climits>
 
 
 namespace bronx{
@@ -8,6 +11,7 @@ namespace bronx{
 // 读满返回 length,对端关闭返回 0,出错返回 <0(半包中途挂了不回报已读多少)。
 // 协议层要"必须读满"时用它,比如 HTTP 定长 body、WebSocket 帧。
 int Stream::readExact(void* buffer, size_t length){
+    if (length > INT_MAX) { SetFiberErrno(EOVERFLOW); return -1; }
     size_t offset = 0;
     int64_t left = length;
     // 循环读取，把length长度的数据全部读出来
@@ -24,6 +28,7 @@ int Stream::readExact(void* buffer, size_t length){
 }
 
 int Stream::readExact(BxByteArray::ptr ba, size_t length){
+    if (length > INT_MAX) { SetFiberErrno(EOVERFLOW); return -1; }
     int64_t left = length;
     // 循环读取，把length长度的数据全部读出来
     while(left > 0){
@@ -41,6 +46,7 @@ int Stream::readExact(BxByteArray::ptr ba, size_t length){
 // 写满返回 length,出错返回 <0(半包中途挂了不回报已写多少)。
 // 协议层组装好响应后用它保证整块数据全送出去。
 int Stream::writeExact(void* buffer, size_t length){
+    if (length > INT_MAX) { SetFiberErrno(EOVERFLOW); return -1; }
     size_t offset = 0;
     int64_t left = length;
     // 循环写入
@@ -57,6 +63,7 @@ int Stream::writeExact(void* buffer, size_t length){
 }
 
 int Stream::writeExact(BxByteArray::ptr ba, size_t length){
+    if (length > INT_MAX) { SetFiberErrno(EOVERFLOW); return -1; }
     int64_t left = length;
     // 循环写入，把length长度的数据全部读出来
     while(left > 0){

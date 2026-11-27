@@ -1,3 +1,4 @@
+#include "scheduler_test_mode.h"
 #include "fiber.h"
 #include "fd_context.h"
 #include "reactor.h"
@@ -104,7 +105,7 @@ void test_early_wakeup() {
     std::atomic<int> errors{0};
     const auto alive = bronx::BxFiber::AliveCount();
     {
-        bronx::BxIoManager iom(4);
+        bronx::BxIoManager iom(4, "", false, bronx_test::schedulerMode());
         for(int i = 0; i < tasks; ++i) {
             iom.post([&] {
                 auto self = bronx::BxFiber::Current();
@@ -134,7 +135,7 @@ void test_duplicate_dispatch() {
     std::array<std::atomic<int>, tasks> calls{};
     const auto alive = bronx::BxFiber::AliveCount();
     {
-        bronx::BxScheduler scheduler(4);
+        bronx::BxScheduler scheduler(4, "", bronx_test::schedulerMode());
         for(int i = 0; i < tasks; ++i) {
             auto fiber = std::make_shared<bronx::BxFiber>([&, i] {
                 ++calls[i];
@@ -170,7 +171,7 @@ void test_cancel_after_migration() {
     int resumed_on = 0;
     std::barrier ready(3);
     {
-        bronx::BxIoManager iom(2);
+        bronx::BxIoManager iom(2, "", false, bronx_test::schedulerMode());
         for(int i = 0; i < 2; ++i) {
             iom.post([&, i] {
                 workers[i] = bronx::GetThreadId();

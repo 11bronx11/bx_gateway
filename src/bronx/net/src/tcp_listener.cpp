@@ -84,56 +84,64 @@ bool BxTcpServer::bind(const std::vector<BxAddress::ptr>& addrs, std::vector<BxA
 
 // 启动服务（需要bind成功后才能执行）
 bool BxTcpServer::start(){
-    if(!isStop_){
-        return true;
-    }
-
-    isStop_ = false;
-    draining_ = false;
-    std::vector<BxSocket::ptr> socks;
+    auto self = shared_from_this();
+    auto socks = getSocks();
     {
-        std::lock_guard<std::mutex> lock(socksMutex_);
-        socks = socks_;
+        std::lock_guard lock(connMutex_);
+        if (!isStop_ && !draining_) return true;
+        if (!ioworker_ || !acceptWorker_ || socks.empty() || activeConn_ || acceptLoops_)
+            return false;
+        isStop_ = false;
+        draining_ = false;
+        acceptLoops_ = socks.size();
     }
-    // 启动所有Socket
+    bool started = true;
     for(auto& sock : socks){
-        // 将startAccept作为被调度的协程，在协程中进行accept操作
-        acceptWorker_->post(std::bind(&BxTcpServer::acceptLoop,
-                    shared_from_this(), sock));
+        if (!acceptWorker_->post([self, sock] {
+            struct Guard {
+                BxTcpServer* server;
+                ~Guard() { server->acceptFinished(); }
+            } guard{self.get()};
+            self->acceptLoop(sock);
+        })) {
+            acceptFinished();
+            started = false;
+        }
     }
-    return true;
+    if (!started) stop();
+    return started;
 }
 
-// <!-- PLACEHOLDER -->
+void BxTcpServer::acceptFinished() {
+    std::lock_guard lock(connMutex_);
+    --acceptLoops_;
+    drainCv_.notify_all();
+}
 
 // 停止服务:停止监听 + 关闭监听 socket + 关闭所有活跃连接
 void BxTcpServer::stop(){
-    isStop_ = true;
-    // 捕获自身防止析构竞争
-    auto self = shared_from_this();
-    acceptWorker_->post([self](){
-        self->closeListenSockets();
-    });
+    {
+        std::lock_guard lock(connMutex_);
+        isStop_ = true;
+    }
+    closeListenSockets();
     // 关闭所有已 accept 的活跃连接(偿还"stop 踢不掉长连接"的架构债)
     closeAllConnections();
 }
 
 // 优雅排干:停止接新 + 立即踢空闲连接 + 超时兜底强关
 void BxTcpServer::drain(uint64_t timeout_ms){
-    if(draining_.exchange(true)){
-        return; // 已在排干
-    }
-    if(timeout_ms == 0){
-        timeout_ms = options_.drainTimeoutMs;
+    {
+        std::lock_guard lock(connMutex_);
+        if (draining_.exchange(true)) return;
+        if (!timeout_ms) timeout_ms = options_.drainTimeoutMs;
     }
     BRONX_LOG_INFO(g_logger) << "BxTcpServer draining, timeout=" << timeout_ms
         << "ms active=" << activeConn_.load();
 
     // 1.停止接收新连接:关闭监听socket(accept协程会因 abortAll 醒来退出)
     auto self = shared_from_this();
-    acceptWorker_->post([self](){
-        self->closeListenSockets();
-    });
+    closeListenSockets();
 
     // 2.立即踢掉所有连接:空闲 keep-alive 阻塞在 recv 等下一请求,不踢就得等
     //   idleTimeoutMs(120s)才超时,远超典型 SIGTERM 等待窗口。
@@ -157,7 +165,7 @@ void BxTcpServer::drain(uint64_t timeout_ms){
 
     bool cancel = false;
     {
-        std::lock_guard<std::mutex> lock(drainMutex_);
+        std::lock_guard<std::mutex> lock(connMutex_);
         if(activeConn_.load() == 0){
             cancel = true;
         } else {
@@ -188,13 +196,16 @@ std::vector<BxSocket::ptr> BxTcpServer::getSocks() const {
 }
 
 bool BxTcpServer::waitDrain(uint64_t timeout_ms){
+    auto current = BxScheduler::Current();
+    if (current && (current == ioworker_ || current == acceptWorker_))
+        throw std::logic_error("waitDrain must run outside the server schedulers");
     if(timeout_ms == 0){
-        timeout_ms = options_.drainTimeoutMs;
+        timeout_ms = getOptions().drainTimeoutMs;
     }
     auto done = [this](){
-        return activeConn_.load() == 0;
+        return activeConn_.load() == 0 && acceptLoops_ == 0;
     };
-    std::unique_lock<std::mutex> lock(drainMutex_);
+    std::unique_lock<std::mutex> lock(connMutex_);
     if(drainCv_.wait_for(lock, std::chrono::milliseconds(timeout_ms), done)){
         auto timer = std::move(drainTimer_);
         lock.unlock();
@@ -212,15 +223,36 @@ bool BxTcpServer::waitDrain(uint64_t timeout_ms){
 }
 
 // 连接表:登记
-void BxTcpServer::addConnection(uint64_t id, BxSocket::ptr conn){
-    BxRwMutex::WriteLock lock(connMutex_);
-    connections_[id] = conn;   // 存 weak_ptr
+bool BxTcpServer::addConnection(uint64_t id, BxSocket::ptr conn){
+    std::lock_guard lock(connMutex_);
+    if (isStop_ || draining_ || activeConn_ >= options_.maxConnections) {
+        ++rejectedTotal_;
+        return false;
+    }
+    if (!connections_.emplace(id, conn).second) return false;
+    ++activeConn_;
+    return true;
 }
 
 // 连接表:注销
 void BxTcpServer::removeConnection(uint64_t id){
-    BxRwMutex::WriteLock lock(connMutex_);
-    connections_.erase(id);
+    BxTimer::ptr timer;
+    {
+        std::lock_guard lock(connMutex_);
+        if (!connections_.erase(id)) return;
+        if (--activeConn_ == 0) timer = std::move(drainTimer_);
+        ++closedTotal_;
+        drainCv_.notify_all();
+    }
+    if (timer) timer->cancel();
+}
+
+std::vector<TcpConnectionInfo> BxTcpServer::getConnections() const {
+    std::lock_guard lock(connMutex_);
+    std::vector<TcpConnectionInfo> result;
+    result.reserve(connections_.size());
+    for (const auto& [id, socket] : connections_) result.push_back({id, socket});
+    return result;
 }
 
 // 关闭所有活跃连接。BxSocket::close 内部经 owner BxIoManager 路由 abortAll(阶段2 C4),
@@ -228,7 +260,7 @@ void BxTcpServer::removeConnection(uint64_t id){
 void BxTcpServer::closeAllConnections(){
     std::vector<BxSocket::ptr> conns;
     {
-        BxRwMutex::ReadLock lock(connMutex_);
+        std::lock_guard lock(connMutex_);
         conns.reserve(connections_.size());
         for(auto& kv : connections_){
             if(auto s = kv.second.lock()){
@@ -243,6 +275,7 @@ void BxTcpServer::closeAllConnections(){
 
 // 运行状态快照
 TcpServerStats BxTcpServer::getStats() const {
+    std::lock_guard lock(connMutex_);
     TcpServerStats st;
     st.activeConnections = activeConn_.load();
     st.acceptedTotal     = acceptedTotal_.load();
@@ -257,36 +290,23 @@ TcpServerStats BxTcpServer::getStats() const {
 // 开始接受连接（对listen中的socket进行accept操作）
 void BxTcpServer::acceptLoop(BxSocket::ptr sock){
     // server未停止时持续接收连接
-    while(!isStop_){
+    while(!isStop_ && !draining_){
         // accept接收连接(走 hook do_io,无连接时协程让出)
         BxSocket::ptr client = sock->accept();
         if(client){
             acceptedTotal_.fetch_add(1);
 
-            // 超过最大连接数:立即关闭新连接(不投入处理)
-            if(activeConn_.load() >= options_.maxConnections){
-                rejectedTotal_.fetch_add(1);
-                BRONX_LOG_WARN(g_logger) << "max connections reached ("
-                    << options_.maxConnections << "), rejecting client "
-                    << *client;
-                client->close();
-                continue;
-            }
-            // draining 期间不再处理新连接
-            if(draining_.load()){
-                client->close();
-                continue;
-            }
-
-            // 设置客户端socket的超时时间
             client->setRecvTimeout(recvTimeout_);
-            // 登记连接表 + 计数
             uint64_t id = nextConnectionId();
-            activeConn_.fetch_add(1);
-            addConnection(id, client);
-            // 将handleClientWrapper放入m_ioworker进行调度
-            ioworker_->post(std::bind(&BxTcpServer::serveConnection,
-                        shared_from_this(), client, id));
+            if (!addConnection(id, client)) {
+                client->close();
+                continue;
+            }
+            if (!ioworker_->post(std::bind(&BxTcpServer::serveConnection,
+                        shared_from_this(), client, id))) {
+                client->close();
+                removeConnection(id);
+            }
         } else {
             const int error = GetFiberErrno();
             // accept失败:轻量退避,防止 EMFILE/ENFILE 等持续失败时空转刷屏
@@ -295,12 +315,13 @@ void BxTcpServer::acceptLoop(BxSocket::ptr sock){
                 break;
             }
             if(!isStop_){
+                const auto options = getOptions();
                 BRONX_LOG_ERROR(g_logger) << "accept errno=" << error
                     << " errstr=" << strerror(error)
-                    << " (backoff " << options_.acceptErrorBackoffMs << "ms)";
-                if(options_.acceptErrorBackoffMs > 0){
+                    << " (backoff " << options.acceptErrorBackoffMs << "ms)";
+                if(options.acceptErrorBackoffMs > 0){
                     // sleep 走 hook:协程让出,不阻塞线程
-                    usleep(options_.acceptErrorBackoffMs * 1000);
+                    usleep(options.acceptErrorBackoffMs * 1000);
                 }
             }
         }
@@ -309,18 +330,21 @@ void BxTcpServer::acceptLoop(BxSocket::ptr sock){
 
 // onConnection 包装:执行业务 + 结束后注销 + 计数维护
 void BxTcpServer::serveConnection(BxSocket::ptr client, uint64_t id){
-    onConnection(client);
-    removeConnection(id);
-    if(activeConn_.fetch_sub(1) == 1){
-        BxTimer::ptr timer;
-        {
-            std::lock_guard<std::mutex> lock(drainMutex_);
-            timer = std::move(drainTimer_);
-        }
-        if(timer) timer->cancel();
+    std::exception_ptr error;
+    try {
+        onConnectionOpen(id, client);
+        onConnection(client);
+    } catch (...) {
+        error = std::current_exception();
     }
-    closedTotal_.fetch_add(1);
-    drainCv_.notify_all();
+    client->close();
+    try {
+        onConnectionClose(id, client, error);
+    } catch (...) {
+        if (!error) error = std::current_exception();
+    }
+    removeConnection(id);
+    if (error) std::rethrow_exception(error);
 }
 
 // 处理新连接的Socket

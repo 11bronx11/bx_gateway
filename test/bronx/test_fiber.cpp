@@ -268,6 +268,8 @@ void test_isolated_stack_failures() {
         bronx::BxFiber fiber([] {});
         return 42;
     }), SIGABRT));
+    // Sanitizer shadow/fake-stack mappings cannot run under this address cap.
+#if !BRONX_ASAN && !BRONX_TSAN
     // These children start without a stack pool; mmap must fail under RLIMIT_AS.
     for(size_t size : {size_t(1024 * 1024), (size_t(1) << 32) + 64 * 1024}) {
         TEST_CHECK(stack_test::signaled(stack_test::runChild([=] {
@@ -278,6 +280,7 @@ void test_isolated_stack_failures() {
             return 42;
         }), SIGABRT));
     }
+#endif
     TEST_CHECK(stack_test::signaled(stack_test::runChild([] {
         auto fiber = std::make_shared<bronx::BxFiber>([] {
             bronx::BxFiber::Current()->reset([] {});

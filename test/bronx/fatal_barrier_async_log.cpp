@@ -1,3 +1,4 @@
+#include "test_paths.h"
 // FATAL 屏障语义边界测试
 //
 // 验证 BxLogger::log 里这段:
@@ -77,7 +78,7 @@ static BxLogger::ptr makeAsyncFileLogger(const std::string& name, const std::str
 
 // F1: 同线程 happens-before — N 条 INFO 后 FATAL, FATAL 必须在最后一行
 static void test_same_thread_ordering() {
-    const std::string f = "/tmp/fatal_f1.log";
+    const std::string f = bronx_test::tempPath("fatal_f1.log");
     resetFile(f);
     auto lg = makeAsyncFileLogger("f1", f);
     constexpr int N = 5000;
@@ -102,7 +103,7 @@ static void test_same_thread_ordering() {
 
 // F2: 多线程 INFO + 单线程 FATAL — 不死锁/崩溃, FATAL 存在, 无丢失
 static void test_multi_info_single_fatal() {
-    const std::string f = "/tmp/fatal_f2.log";
+    const std::string f = bronx_test::tempPath("fatal_f2.log");
     resetFile(f);
     auto lg = makeAsyncFileLogger("f2", f);
     constexpr int T = 6, PER = 5000;
@@ -128,7 +129,7 @@ static void test_multi_info_single_fatal() {
 
 // F3: 多线程同时 FATAL — 并发 flushAll 不死锁/崩溃, 每条 FATAL 都落盘
 static void test_concurrent_fatal() {
-    const std::string f = "/tmp/fatal_f3.log";
+    const std::string f = bronx_test::tempPath("fatal_f3.log");
     resetFile(f);
     auto lg = makeAsyncFileLogger("f3", f);
     constexpr int T = 8;
@@ -155,7 +156,7 @@ static void test_concurrent_fatal() {
 
 // F4: FATAL 风暴 — 大量线程交错 INFO/FATAL, 总行数守恒
 static void test_fatal_storm() {
-    const std::string f = "/tmp/fatal_f4.log";
+    const std::string f = bronx_test::tempPath("fatal_f4.log");
     resetFile(f);
     auto lg = makeAsyncFileLogger("f4", f);
     constexpr int T = 8, PER = 4000;
@@ -182,7 +183,7 @@ static void test_fatal_storm() {
 
 // F5: FATAL + 热配置 — flushAll 与 clearAppenders 并发
 static void test_fatal_hot_config() {
-    const std::string f = "/tmp/fatal_f5.log";
+    const std::string f = bronx_test::tempPath("fatal_f5.log");
     resetFile(f);
     auto lg = makeAsyncFileLogger("f5", f);
     std::atomic<long> produced{0};
@@ -233,7 +234,7 @@ static void test_crack_swap_before_enqueue() {
     // 注意:容量变更需在 BxAsyncLogger 构造前生效;此处单例可能已构造,
     // 仅作尽力压力(若已构造则用旧值, 不影响正确性验证)
 
-    const std::string f = "/tmp/fatal_f6.log";
+    const std::string f = bronx_test::tempPath("fatal_f6.log");
     resetFile(f);
     auto lg = makeAsyncFileLogger("f6", f);
     constexpr int T = 8, PER = 3000;

@@ -6,6 +6,7 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cstring>
 #include <cstdlib>
 #include <iomanip>
 #include <iostream>
@@ -23,6 +24,13 @@ constexpr size_t sampleStride = 31;
 
 static void require(bool ok, const char* what) {
     if (!ok) { std::cerr << what << '\n'; std::abort(); }
+}
+static void requireIo(ssize_t result, const char* what) {
+    if (result == 1) return;
+    const int error = bronx::GetFiberErrno();
+    std::cerr << what << ": result=" << result << " fiber_errno=" << error
+              << " (" << std::strerror(error) << ")\n";
+    std::abort();
 }
 static double micros(Clock::duration elapsed) {
     return std::chrono::duration<double, std::micro>(elapsed).count();
@@ -107,7 +115,8 @@ int main(int argc, char** argv) {
     Observation observed(tasks);
     std::vector<double> startLatency((yields || timers || sockets) ? chains : 0);
     Latch completed((yields || timers) ? chains : sockets ? chains * 2 : tasks);
-    BxIoManager iom(workers, "bench", true);
+    BxIoManager iom(workers, "bench", true, std::string(BENCH_MODE) == "steal"
+        ? BxIoManager::Mode::WorkStealing : BxIoManager::Mode::SharedFifo);
 
     // Warm the allocator, Fiber stacks and workers before the timed workload.
     Latch warm(4096);
@@ -147,8 +156,8 @@ int main(int argc, char** argv) {
             iom.post([&, i] {
                 char byte;
                 for (size_t j = 0; j < rounds; ++j) {
-                    require(read(pairs[i]->fd[1], &byte, 1) == 1, "server read");
-                    require(write(pairs[i]->fd[1], &byte, 1) == 1, "server write");
+                    requireIo(read(pairs[i]->fd[1], &byte, 1), "server read");
+                    requireIo(write(pairs[i]->fd[1], &byte, 1), "server write");
                 }
                 completed.done();
             });
@@ -158,8 +167,9 @@ int main(int argc, char** argv) {
                 for (size_t j = 0; j < rounds; ++j) {
                     const size_t id = i * rounds + j;
                     const auto queued = id % sampleStride == 0 ? Clock::now() : Clock::time_point{};
-                    require(write(pairs[i]->fd[0], &byte, 1) == 1, "client write");
-                    require(read(pairs[i]->fd[0], &byte, 1) == 1 && byte == 'x', "client read");
+                    requireIo(write(pairs[i]->fd[0], &byte, 1), "client write");
+                    requireIo(read(pairs[i]->fd[0], &byte, 1), "client read");
+                    require(byte == 'x', "client byte");
                     if (id % sampleStride == 0) observed.latency[id / sampleStride] = micros(Clock::now() - queued);
                     observed.mark(id);
                 }

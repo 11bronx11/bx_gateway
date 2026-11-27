@@ -1,5 +1,9 @@
 # 共享 FIFO 与 Worker Stealing 实测
 
+> 本文为隔离原型的历史实测。正式内核已加入可选 WorkStealing，
+> 当前实现与验证见[实现报告](WORKER_STEALING_IMPLEMENTATION_REPORT.md)。
+> scheduler_perf 现编译正式代码的 FIFO / stealing 两种模式；原型源码与原始结果保留。
+
 日期：2026-09-15。源码基线：`cd77c2e029d24259ddbdc2028fe6c3fadbb5efaf`。
 
 ## 修复复测后的当前结论
