@@ -19,6 +19,7 @@
 #include <cstdlib>
 #include <cerrno>
 #include <functional>
+#include <utility>
 
 using namespace bronx::gateway;
 static bronx::BxLogger::ptr g_logger = BRONX_LOG_ROOT();
@@ -123,9 +124,10 @@ static int connect_fd() {
 }
 
 // 启动一个网关 server(在给定 iom 上),返回 server
-static GatewayServer::ptr start_server(bronx::BxIoManager& iom, const GatewayOptions& opts) {
+static GatewayServer::ptr start_server(bronx::BxIoManager& iom, const GatewayOptions& opts,
+                                       GatewayServer::RequestHandler handler = echo_handler) {
     auto server = std::make_shared<GatewayServer>(opts, &iom, &iom);
-    server->setRequestHandler(echo_handler);
+    server->setRequestHandler(std::move(handler));
     auto addr = bronx::BxAddress::LookupAny("127.0.0.1:" + std::to_string(PORT));
     server->bind(addr);
     server->start();
@@ -206,12 +208,18 @@ static void test_keepalive() {
 // 3b. 大 header 扩容后,连续低使用请求才触发连接级 InBuf 缩容。
 static void test_keepalive_inputbuffer_trim_after_low_usage_rounds() {
     AllocStats stats;
+    std::atomic<int> freesAtReply{0};
     install_observed_allocator(&stats);
     {
         bronx::BxIoManager iom(2);
         GatewayOptions opts;
         opts.maxHeaderSize = 256 * 1024;
-        auto server = start_server(iom, opts);
+        auto server = start_server(iom, opts, [&](GatewayConnection& c) {
+            // 进入 handler 时上一轮已收尾，当前响应和关连接尚未发生。
+            freesAtReply.store(stats.largeFrees.load(std::memory_order_relaxed),
+                               std::memory_order_release);
+            echo_handler(c);
+        });
         usleep(150 * 1000);
 
         int fd = connect_fd();
@@ -225,7 +233,7 @@ static void test_keepalive_inputbuffer_trim_after_low_usage_rounds() {
         TEST_CHECK_MSG(recv_until_contains(fd, "/big|", resp), "big request response");
         TEST_CHECK_MSG(stats.largeAllocs.load(std::memory_order_relaxed) > 0,
                        "large InBuf allocation should have happened");
-        int freesAfterBig = stats.largeFrees.load(std::memory_order_relaxed);
+        int freesAfterBig = freesAtReply.load(std::memory_order_acquire);
 
         for(int i = 0; i < 2; ++i) {
             std::string req = "GET /small" + std::to_string(i)
@@ -233,7 +241,7 @@ static void test_keepalive_inputbuffer_trim_after_low_usage_rounds() {
             TEST_CHECK_MSG(send_all_fd(fd, req), "send small request " << i);
             TEST_CHECK_MSG(recv_until_contains(fd, "/small" + std::to_string(i) + "|", resp),
                            "small response " << i);
-            TEST_CHECK_EQ(stats.largeFrees.load(std::memory_order_relaxed), freesAfterBig);
+            TEST_CHECK_EQ(freesAtReply.load(std::memory_order_acquire), freesAfterBig);
         }
 
         std::string resetHeader(9000, 'r');
@@ -241,7 +249,7 @@ static void test_keepalive_inputbuffer_trim_after_low_usage_rounds() {
             "GET /reset HTTP/1.1\r\nHost: x\r\nX-Reset: " + resetHeader + "\r\n\r\n";
         TEST_CHECK_MSG(send_all_fd(fd, resetReq), "send high-usage reset request");
         TEST_CHECK_MSG(recv_until_contains(fd, "/reset|", resp), "reset response");
-        TEST_CHECK_EQ(stats.largeFrees.load(std::memory_order_relaxed), freesAfterBig);
+        TEST_CHECK_EQ(freesAtReply.load(std::memory_order_acquire), freesAfterBig);
 
         for(int i = 2; i < 5; ++i) {
             std::string req = "GET /small" + std::to_string(i)
@@ -249,19 +257,20 @@ static void test_keepalive_inputbuffer_trim_after_low_usage_rounds() {
             TEST_CHECK_MSG(send_all_fd(fd, req), "send small request " << i);
             TEST_CHECK_MSG(recv_until_contains(fd, "/small" + std::to_string(i) + "|", resp),
                            "small response " << i);
-            TEST_CHECK_EQ(stats.largeFrees.load(std::memory_order_relaxed), freesAfterBig);
+            TEST_CHECK_EQ(freesAtReply.load(std::memory_order_acquire), freesAfterBig);
         }
 
         std::string fourthLow = "GET /small5 HTTP/1.1\r\nHost: x\r\n\r\n";
         TEST_CHECK_MSG(send_all_fd(fd, fourthLow), "send fourth low-usage request");
         TEST_CHECK_MSG(recv_until_contains(fd, "/small5|", resp), "fourth low response");
-        TEST_CHECK_MSG(stats.largeFrees.load(std::memory_order_relaxed) > freesAfterBig,
-                       "fourth low-usage round should trim large buffer");
+        TEST_CHECK_EQ(freesAtReply.load(std::memory_order_acquire), freesAfterBig);
 
         std::string after = "GET /after HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n";
         TEST_CHECK_MSG(send_all_fd(fd, after), "send after-trim request");
         TEST_CHECK_MSG(recv_until_contains(fd, "/after|", resp),
                        "request after trim should still parse");
+        TEST_CHECK_MSG(freesAtReply.load(std::memory_order_acquire) > freesAfterBig,
+                       "fourth low-usage round should trim large buffer");
 
         close(fd);
         server->stop();

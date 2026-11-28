@@ -434,8 +434,14 @@ ForwardResult Upstream::forward(ReqCtx& ctx,
                 return end(ForwardResult::UPSTREAM_TIMEOUT,
                            UpRet{UpMark::FAIL, UpWhy::TIMEOUT});
             }
-            std::string out = BodyEncoder::encodeChunk(upstreamReqFraming, chunk.data(), chunk.size());
-            if(SendAll(usock, out.data(), out.size()) <= 0) {
+            int sent;
+            if(upstreamReqFraming == BodyFraming::CHUNKED) {
+                std::string out = BodyEncoder::encodeChunk(upstreamReqFraming, chunk.data(), chunk.size());
+                sent = SendAll(usock, out.data(), out.size());
+            } else {
+                sent = SendAll(usock, chunk.data(), chunk.size());
+            }
+            if(sent <= 0) {
                 bool timeout = errno == ETIMEDOUT || (dueMs && leftMs(dueMs) == 0);
                 return end(timeout ? ForwardResult::UPSTREAM_TIMEOUT : ForwardResult::SEND_FAIL,
                            UpRet{UpMark::FAIL, timeout ? UpWhy::TIMEOUT : UpWhy::SEND});
@@ -632,8 +638,14 @@ ForwardResult Upstream::forward(ReqCtx& ctx,
     if(!resp_no_body(ctx.request()->getMethod(), rsp->getStatus())) {
         while((n = reader.readChunk(chunk)) > 0) {
             trace_body_blk(tag, chunk.size(), bodyBegin);
-            std::string enc = BodyEncoder::encodeChunk(clientFraming, chunk.data(), chunk.size());
-            if(conn->sendBodyChunk(enc.data(), enc.size()) <= 0) {
+            int sent;
+            if(clientFraming == BodyFraming::CHUNKED) {
+                std::string enc = BodyEncoder::encodeChunk(clientFraming, chunk.data(), chunk.size());
+                sent = conn->sendBodyChunk(enc.data(), enc.size());
+            } else {
+                sent = conn->sendBodyChunk(chunk.data(), chunk.size());
+            }
+            if(sent <= 0) {
                 trace_body_end(tag, bodyBegin, "client_write_fail");
                 writeFail(ctx);
                 finish(headRet, false);

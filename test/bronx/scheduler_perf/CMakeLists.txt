@@ -31,6 +31,9 @@ target_include_directories(core PUBLIC "${BRONX_ROOT}/tools")
 target_compile_options(core PRIVATE -Wno-deprecated-declarations -fno-omit-frame-pointer)
 target_link_libraries(core PUBLIC pthread dl yaml-cpp OpenSSL::SSL OpenSSL::Crypto JsonCpp::JsonCpp)
 
+add_executable(bench_lock bench_lock.cpp)
+target_link_libraries(bench_lock PRIVATE core)
+
 foreach(mode fifo steal)
     add_executable(bench_${mode} bench_scheduler.cpp)
     target_compile_definitions(bench_${mode} PRIVATE BENCH_MODE="${mode}")

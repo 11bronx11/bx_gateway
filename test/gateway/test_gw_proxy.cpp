@@ -1295,6 +1295,41 @@ int main() {
         close(fd);
     }
 
+    // -- 定长二进制 body 跨多次读写，请求和响应的 payload 逐字节一致 --
+    {
+        int fd = connect_fd(GW_PORT);
+        TEST_CHECK(fd >= 0);
+        if(fd >= 0) {
+            timeval tv{5, 0};
+            TEST_CHECK_EQ(setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv)), 0);
+            TEST_CHECK_EQ(setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv)), 0);
+            std::string payload(1024 * 1024, '\0');
+            for(size_t i = 0; i < payload.size(); ++i) {
+                payload[i] = static_cast<char>((i * 37 + (i >> 8)) & 0xff);
+            }
+            std::string wire = "POST /api/echo HTTP/1.1\r\nHost: x\r\nContent-Length: "
+                             + std::to_string(payload.size())
+                             + "\r\nConnection: close\r\n\r\n";
+            TEST_CHECK(send_all_fd(fd, wire.data(), wire.size()));
+            TEST_CHECK(send_all_fd(fd, payload.data(), payload.size()));
+
+            std::string resp = recv_all(fd);
+            size_t headEnd = resp.find("\r\n\r\n");
+            TEST_CHECK(resp.find("HTTP/1.1 200 ") == 0);
+            TEST_CHECK(headEnd != std::string::npos);
+            if(headEnd != std::string::npos) {
+                const std::string prefix = "UP:/echo:";
+                size_t bodyStart = headEnd + 4;
+                TEST_CHECK_EQ(get_header_value(resp.substr(0, headEnd + 2), "Content-Length"),
+                              std::to_string(resp.size() - bodyStart));
+                TEST_CHECK(resp.compare(bodyStart, prefix.size(), prefix) == 0);
+                TEST_CHECK(resp.size() >= bodyStart + prefix.size() + payload.size()
+                           && resp.compare(bodyStart + prefix.size(), payload.size(), payload) == 0);
+            }
+            close(fd);
+        }
+    }
+
     // -- 测试 2a:路径 rewrite + 请求头 set/remove + Connection 扩展逐跳头剥离 --
     {
         int fd = connect_fd(GW_PORT);
