@@ -1,4 +1,3 @@
-#include "scheduler_test_mode.h"
 // 阶段0 基线 + 阶段1 回归:BxScheduler / BxIoManager 基础调度正确性
 // =================================================================
 // 目的:
@@ -25,7 +24,7 @@ static void test_schedule_count() {
     std::atomic<int> counter{0};
     {
         // 2 线程工作池
-        bronx::BxIoManager iom(2, "", false, bronx_test::schedulerMode());
+        bronx::BxIoManager iom(2, "");
         for(int i = 0; i < N; ++i) {
             iom.post([&counter](){ counter.fetch_add(1); });
         }
@@ -39,7 +38,7 @@ static void test_fiber_sleep_resume() {
     std::atomic<int> done{0};
     uint64_t start = bronx_test::now_ms();
     {
-        bronx::BxIoManager iom(2, "", false, bronx_test::schedulerMode());
+        bronx::BxIoManager iom(2, "");
         for(int i = 0; i < 4; ++i) {
             iom.post([&done](){
                 sleep(1);            // hook 版:协程让出,不真阻塞线程
@@ -57,7 +56,7 @@ static void test_fiber_sleep_resume() {
 static void test_timer() {
     std::atomic<int> tick{0};
     {
-        bronx::BxIoManager iom(1, "", false, bronx_test::schedulerMode());
+        bronx::BxIoManager iom(1, "");
         iom.addTimer(100, [&tick](){ tick.fetch_add(1); }, false);   // 单次
         bronx::BxTimer::ptr t = iom.addTimer(50, [&tick](){ tick.fetch_add(1); }, true); // 循环
         // 让循环定时器跑几次后取消
@@ -74,7 +73,7 @@ static void test_fiber_roundtrip() {
     std::atomic<int> seq{0};
     bool order_ok = true;
     {
-        bronx::BxIoManager iom(1, "", false, bronx_test::schedulerMode());
+        bronx::BxIoManager iom(1, "");
         iom.post([&seq, &order_ok](){
             // 在协程里通过 sleep(0 级) 触发若干次调度往返
             for(int i = 0; i < 5; ++i) {

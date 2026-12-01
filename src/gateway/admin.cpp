@@ -430,6 +430,24 @@ static std::string metrics_text(const GatewayMetrics::Snapshot& s,
       << "gw_ws_close " << s.wsClose << "\n"
       << "# TYPE gw_ws_duration_ms gauge\n"
       << "gw_ws_duration_ms " << s.wsDurationMs << "\n"
+      << "# TYPE gw_sse_active gauge\n"
+      << "gw_sse_active " << s.sseActive << "\n"
+      << "# TYPE gw_sse_open_total counter\n"
+      << "gw_sse_open_total " << s.sseOpened << "\n"
+      << "# TYPE gw_sse_head_ms_total counter\n"
+      << "gw_sse_head_ms_total " << s.sseHeadMs << "\n"
+      << "# TYPE gw_sse_first_body_total counter\n"
+      << "gw_sse_first_body_total " << s.sseFirstCount << "\n"
+      << "# TYPE gw_sse_first_body_ms_total counter\n"
+      << "gw_sse_first_body_ms_total " << s.sseFirstMs << "\n"
+      << "# TYPE gw_sse_duration_ms_total counter\n"
+      << "gw_sse_duration_ms_total " << s.sseDurationMs << "\n"
+      << "# TYPE gw_sse_end_total counter\n";
+    for(size_t i = 0; i < s.sseEnded.size(); ++i) {
+        m << "gw_sse_end_total{reason=\"" << sseEndName((SseEnd)i) << "\"} "
+          << s.sseEnded[i] << "\n";
+    }
+    m
       << "# TYPE gateway_request_latency_ms gauge\n"
       << "gateway_request_latency_ms{quantile=\"0.50\"} " << s.latP50Ms << "\n"
       << "gateway_request_latency_ms{quantile=\"0.99\"} " << s.latP99Ms << "\n"
@@ -580,6 +598,8 @@ void AdminServer::onConnection(bronx::BxSocket::ptr client) {
           << ",\"ws_open\":" << snap.wsOpen
           << ",\"ws_close\":" << snap.wsClose
           << ",\"ws_duration_ms\":" << snap.wsDurationMs
+          << ",\"sse_active\":" << snap.sseActive
+          << ",\"sse_open\":" << snap.sseOpened
           << ",\"auth\":{\"ok\":" << snap.authOk
           << ",\"no_token\":" << snap.authNoToken
           << ",\"bad_sig\":" << snap.authBadSig

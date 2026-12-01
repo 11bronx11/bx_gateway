@@ -138,8 +138,7 @@ int main(int argc, char** argv) {
     uint64_t logCount = 1;
     {
         auto cpu = std::make_shared<BxCpuPool>(BxCpuPool::BxConfig{2, 64, "integration-cpu"});
-        BxIoManager iom(4, "integration", false, bronx_test::schedulerMode());
-        require(iom.getMode() == bronx_test::schedulerMode(), "actual scheduler mode");
+        BxIoManager iom(4, "integration");
         auto scope = iom.createTaskScope();
         auto queue = scope->createQueue(64, 8);
         auto server = std::make_shared<Server>(&iom, queue, cpu);
@@ -264,7 +263,7 @@ int main(int argc, char** argv) {
     if (stress) std::this_thread::sleep_until(finish);
     logger->clearAppenders();
     appender.reset();
-    std::cout << "ALL PASS: integration mode=" << (bronx_test::schedulerMode() == BxScheduler::Mode::WorkStealing ? "steal" : "shared")
+    std::cout << "ALL PASS: integration"
               << " duration_ms=" << std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - begin).count()
               << " responses=" << responses << std::endl;
     return 0;

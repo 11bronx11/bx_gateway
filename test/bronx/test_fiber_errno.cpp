@@ -1,4 +1,3 @@
-#include "scheduler_test_mode.h"
 #include "fd_context.h"
 #include "fiber.h"
 #include "io_hook.h"
@@ -335,7 +334,7 @@ void test_timeout_publication() {
     constexpr int tasks = 16, rounds = 64;
     std::atomic<int> done{0}, errors{0}, migrations{0};
     {
-        bronx::BxIoManager iom(4, "", false, bronx_test::schedulerMode());
+        bronx::BxIoManager iom(4, "");
         for(int task = 0; task < tasks; ++task) {
             iom.post([&] {
                 Pair pair;
@@ -363,7 +362,7 @@ void test_timeout_publication() {
 int main() {
     test_lifecycle();
     {
-        bronx::BxIoManager iom(2, "", false, bronx_test::schedulerMode());
+        bronx::BxIoManager iom(2, "");
         const auto ids = workers(iom);
         test_isolation(iom, ids);
         test_read_errors(iom, ids);

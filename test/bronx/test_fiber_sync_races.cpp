@@ -8,7 +8,7 @@ static std::function<void(int, detail::FiberWaitStage)> observe;
 static void observer(int fd, detail::FiberWaitStage stage) { observe(fd, stage); }
 
 static void held_migration() {
-    BxIoManager iom(2, "lock-migration", false, bronx_test::schedulerMode());
+    BxIoManager iom(2, "lock-migration");
     auto ids = workers(iom);
     FiberMutex mutex;
     std::atomic<bool> held{false};
@@ -42,7 +42,7 @@ static void held_migration() {
 }
 
 static void condition_timing() {
-    BxIoManager iom(2, "condition-timing", false, bronx_test::schedulerMode());
+    BxIoManager iom(2, "condition-timing");
     FiberMutex mutex;
     FiberCondition condition;
     std::atomic<bool> early{false};
@@ -73,7 +73,7 @@ static void condition_timing() {
 }
 
 static void cancel_handoff() {
-    BxIoManager iom(2, "cancel-handoff", false, bronx_test::schedulerMode());
+    BxIoManager iom(2, "cancel-handoff");
     FiberMutex mutex;
     std::atomic<int> fd{-1};
     std::atomic<bool> cancelledRead{false}, release{false};
@@ -103,7 +103,7 @@ static void cancel_handoff() {
 }
 
 static void cancel_condition() {
-    BxIoManager iom(2, "condition-cancel", false, bronx_test::schedulerMode());
+    BxIoManager iom(2, "condition-cancel");
     const auto ids = workers(iom);
     FiberMutex mutex;
     FiberCondition condition;
@@ -143,7 +143,7 @@ static void cancel_condition() {
 }
 
 static void condition_notify_cancel() {
-    BxIoManager iom(2, "condition-notify-cancel", false, bronx_test::schedulerMode());
+    BxIoManager iom(2, "condition-notify-cancel");
     FiberMutex mutex;
     FiberCondition condition;
     std::atomic<int> fd{-1}, done{0};
@@ -176,7 +176,7 @@ static void condition_notify_cancel() {
 }
 
 static void cancelled_contender() {
-    BxIoManager iom(2, "cancel-first", false, bronx_test::schedulerMode());
+    BxIoManager iom(2, "cancel-first");
     FiberMutex mutex;
     std::atomic<int> fd{-1};
     observe = [&](int value, detail::FiberWaitStage stage) {

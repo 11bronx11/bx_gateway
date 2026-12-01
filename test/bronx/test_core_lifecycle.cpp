@@ -69,7 +69,7 @@ protected:
 void connection_hooks() {
     auto empty = std::make_shared<ObservedServer>(nullptr, nullptr);
     TEST_CHECK(empty->waitDrain(1));
-    BxIoManager iom(2, "hooks", false, bronx_test::schedulerMode());
+    BxIoManager iom(2, "hooks");
     for (int failure = 0; failure <= 3; ++failure) {
         auto server = std::make_shared<ObservedServer>(&iom, &iom);
         server->failure = failure;
@@ -96,7 +96,7 @@ void connection_hooks() {
 }
 
 void concurrent_admission() {
-    BxIoManager iom(4, "admission", false, bronx_test::schedulerMode());
+    BxIoManager iom(4, "admission");
     auto server = std::make_shared<ObservedServer>(&iom, &iom);
     TcpServerOptions options;
     options.maxConnections = 1;
@@ -130,8 +130,8 @@ void concurrent_admission() {
 }
 
 void reactor_registration() {
-    BxIoManager iom(2, "registration", false, bronx_test::schedulerMode());
-    BxIoManager other(1, "other", false, bronx_test::schedulerMode());
+    BxIoManager iom(2, "registration");
+    BxIoManager other(1, "other");
     const int fd = ::eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
     require(fd >= 0, "eventfd");
     auto ctx = FdMgr::GetInstance()->get(fd, true);
@@ -154,7 +154,7 @@ void reactor_registration() {
 }
 
 void scope_shutdown() {
-    BxIoManager iom(2, "scope-close", false, bronx_test::schedulerMode());
+    BxIoManager iom(2, "scope-close");
     auto scope = MakeTaskScope(&iom);
     auto queue = scope->createQueue(8, 2);
     std::atomic<int> completed{0};
@@ -191,7 +191,7 @@ void fragmented_stream() {
             completed = true;
         }
     };
-    BxIoManager iom(2, "stream", false, bronx_test::schedulerMode());
+    BxIoManager iom(2, "stream");
     auto server = std::make_shared<StreamServer>(&iom, &iom);
     require(server->bind(BxAddress::LookupAny("127.0.0.1:0")), "stream bind");
     const auto listenPort = port(server->getSocks().front());

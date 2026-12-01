@@ -360,9 +360,8 @@ static double cpuMicros(const rusage& usage) {
 
 template<class Mutex>
 static int run(const std::string& lock, const std::string& workload,
-               const std::string& mode, size_t count, size_t rounds, size_t holdMs, size_t clients) {
-    BxIoManager iom(count, "lock-bench", false, mode == "steal"
-        ? BxIoManager::Mode::WorkStealing : BxIoManager::Mode::SharedFifo);
+               size_t count, size_t rounds, size_t holdMs, size_t clients) {
+    BxIoManager iom(count, "lock-bench");
     const auto ids = workers(iom);
     // Warm uncontended lock bookkeeping outside the timed workload.
     Mutex warm;
@@ -378,13 +377,13 @@ static int run(const std::string& lock, const std::string& workload,
     iom.stop();
     std::sort(result.waits.begin(), result.waits.end());
     require(!result.waits.empty(), "no acquisition samples");
-    std::printf("RESULT {\"lock\":\"%s\",\"workload\":\"%s\",\"mode\":\"%s\","
+    std::printf("RESULT {\"lock\":\"%s\",\"workload\":\"%s\",\"mode\":\"steal\","
         "\"workers\":%zu,\"rounds\":%zu,\"operations\":%zu,\"clients\":%zu,"
         "\"hold_ms\":%zu,\"verified\":%zu,\"max_inside\":%zu,\"wall_ms\":%.3f,"
         "\"parallel_resources\":%zu,\"first_group_ms\":%.3f,\"second_group_ms\":%.3f,\"second_start_ms\":%.3f,"
         "\"ops_per_sec\":%.3f,\"cpu_ms\":%.3f,\"wait_p50_us\":%.3f,\"wait_p99_us\":%.3f,"
         "\"probe_us\":%.3f,\"probe_before_unlock\":%s,\"nvcsw\":%ld,\"nivcsw\":%ld}\n",
-        lock.c_str(), workload.c_str(), mode.c_str(), count,
+        lock.c_str(), workload.c_str(), count,
         workload == "short" || isLong || workload == "mixed" ? rounds : 0,
         result.operations, result.clients, result.holdMs, result.verified, result.maxInside,
         result.wallUs / 1000, result.parallelResources, result.firstGroupUs / 1000,
@@ -398,24 +397,23 @@ static int run(const std::string& lock, const std::string& workload,
 }
 
 int main(int argc, char** argv) {
-    require(argc >= 5 && argc <= 8,
-            "usage: bench_lock fiber|thread workload shared|steal workers [rounds [hold_ms [clients]]]");
-    const std::string lock = argv[1], workload = argv[2], mode = argv[3];
+    require(argc >= 4 && argc <= 7,
+            "usage: bench_lock fiber|thread workload workers [rounds [hold_ms [clients]]]");
+    const std::string lock = argv[1], workload = argv[2];
     require(lock == "fiber" || lock == "thread", "unknown lock");
     require(workload == "short" || workload == "held" || workload == "wait"
         || workload == "long_busy" || workload == "long_sleep" || workload == "long_wait"
         || workload == "mixed", "unknown workload");
-    require(mode == "shared" || mode == "steal", "unknown scheduler mode");
-    const size_t count = std::stoul(argv[4]);
-    const size_t rounds = argc >= 6 ? std::stoul(argv[5]) : 10000;
-    const size_t holdMs = argc >= 7 ? std::stoul(argv[6]) : workload == "held" ? 100 : 10;
-    const size_t clients = argc >= 8 ? std::stoul(argv[7]) : count;
+    const size_t count = std::stoul(argv[3]);
+    const size_t rounds = argc >= 5 ? std::stoul(argv[4]) : 10000;
+    const size_t holdMs = argc >= 6 ? std::stoul(argv[5]) : workload == "held" ? 100 : 10;
+    const size_t clients = argc >= 7 ? std::stoul(argv[6]) : count;
     require(count > 0 && count <= 64 && rounds > 0 && rounds <= 10000000, "invalid workload size");
     require(clients > 0 && clients <= 1024 && holdMs > 0 && holdMs <= 1000, "invalid resource workload");
     require(!(workload.starts_with("long_") || workload == "mixed")
         || rounds <= 1000000 / clients, "too many resource requests");
     BRONX_LOG_ROOT()->setLevel(bronx::BxLogLevel::ERROR);
     BRONX_LOG_NAME("system")->setLevel(bronx::BxLogLevel::ERROR);
-    return lock == "fiber" ? run<bronx::FiberMutex>(lock, workload, mode, count, rounds, holdMs, clients)
-                           : run<std::mutex>(lock, workload, mode, count, rounds, holdMs, clients);
+    return lock == "fiber" ? run<bronx::FiberMutex>(lock, workload, count, rounds, holdMs, clients)
+                           : run<std::mutex>(lock, workload, count, rounds, holdMs, clients);
 }

@@ -1,4 +1,3 @@
-#include "scheduler_test_mode.h"
 // 定时器正确性回归测试
 // =====================
 // 守护 BUG-B(timer.h: m_timers 未指定 BxTimer::Comparator → 按指针地址而非 m_next 排序):
@@ -20,7 +19,7 @@ static bronx::BxLogger::ptr g_logger = BRONX_LOG_ROOT();
 static void test_timer_order() {
     std::vector<int> order;
     {
-        bronx::BxIoManager iom(1, "", false, bronx_test::schedulerMode());
+        bronx::BxIoManager iom(1, "");
         // 故意乱序添加:期望触发顺序应为 1,2,3,4(按延时)
         iom.addTimer(200, [&order](){ order.push_back(4); }, false);
         iom.addTimer(50,  [&order](){ order.push_back(1); }, false);
@@ -41,7 +40,7 @@ static void test_recurring() {
     std::vector<uint64_t> fires;
     uint64_t t0 = bronx_test::now_ms();
     {
-        bronx::BxIoManager iom(1, "", false, bronx_test::schedulerMode());
+        bronx::BxIoManager iom(1, "");
         bronx::BxTimer::ptr t = iom.addTimer(50, [&fires, t0](){
             fires.push_back(bronx_test::now_ms() - t0);
         }, true);
@@ -63,7 +62,7 @@ static void test_recurring() {
 static void test_oneshot_once() {
     std::atomic<int> n{0};
     {
-        bronx::BxIoManager iom(1, "", false, bronx_test::schedulerMode());
+        bronx::BxIoManager iom(1, "");
         iom.addTimer(50, [&n](){ n.fetch_add(1); }, false);
         usleep(250 * 1000);
     }
@@ -75,7 +74,7 @@ static void test_mixed() {
     std::vector<uint64_t> fires;
     uint64_t t0 = bronx_test::now_ms();
     {
-        bronx::BxIoManager iom(1, "", false, bronx_test::schedulerMode());
+        bronx::BxIoManager iom(1, "");
         iom.addTimer(100, [&fires,t0](){ fires.push_back(bronx_test::now_ms()-t0); }, false);
         bronx::BxTimer::ptr t = iom.addTimer(50, [&fires,t0](){ fires.push_back(bronx_test::now_ms()-t0); }, true);
         iom.addTimer(280, [t](){ t->cancel(); }, false);
@@ -91,7 +90,7 @@ static void test_stop_with_recurring() {
     std::atomic<int> ticks{0};
     uint64_t t0 = bronx_test::now_ms();
     {
-        bronx::BxIoManager iom(1, "", false, bronx_test::schedulerMode());
+        bronx::BxIoManager iom(1, "");
         // 永不取消的循环定时器(模拟心跳/清理),不手动 cancel
         iom.addTimer(30, [&ticks](){ ticks.fetch_add(1); }, true);
         usleep(150 * 1000);
@@ -110,7 +109,7 @@ static void test_reset_to_front() {
     uint64_t t0 = bronx_test::now_ms();
     uint64_t elapsed = 0;
     {
-        bronx::BxIoManager iom(1, "", false, bronx_test::schedulerMode());
+        bronx::BxIoManager iom(1, "");
         bronx::BxTimer::ptr t = iom.addTimer(500, [&](){
             elapsed = bronx_test::now_ms() - t0;
             fired = true;
@@ -129,7 +128,7 @@ static void test_reset_cancel_concurrent() {
     std::atomic<bool> stop{false};
     std::atomic<int> fires{0};
     {
-        bronx::BxIoManager iom(2, "", false, bronx_test::schedulerMode());
+        bronx::BxIoManager iom(2, "");
         bronx::BxTimer::ptr t = iom.addTimer(10, [&](){
             fires.fetch_add(1);
         }, true);

@@ -8,12 +8,12 @@ const repeats = Number(process.argv[4] ?? 30);
 if (!Number.isInteger(repeats) || repeats < 1) throw new Error('repeat count must be positive');
 const records = [];
 mkdirSync(dirname(output), { recursive: true });
-function run(test, mode, repeat, args = []) {
+function run(test, repeat, args = []) {
   const begin = performance.now();
-  const result = spawnSync(join(build, `${test}_${mode}`), args, {
+  const result = spawnSync(join(build, `${test}_steal`), args, {
     encoding: 'utf8', timeout: 20000, maxBuffer: 4e6,
   });
-  const record = { test, mode, repeat, args, elapsed_ms: performance.now() - begin,
+  const record = { test, repeat, args, elapsed_ms: performance.now() - begin,
     status: result.status, signal: result.signal, error: result.error?.message,
     stdout: result.stdout, stderr: result.stderr };
   const metrics = result.stdout?.match(/^CANCEL (.*)$/m);
@@ -38,18 +38,16 @@ function run(test, mode, repeat, args = []) {
   }
 }
 
-for (const mode of ['fifo', 'steal']) {
-  run('check_wakeup', mode, 0);
-  run('check_fairness', mode, 0);
-  for (const test of ['test_scheduler_basic', 'test_iomanager_cancel', 'test_timer', 'test_fiber_sync', 'test_fiber_errno']) {
-    run(test, mode, 0);
-    console.log(mode, test, 'PASS');
-  }
-  for (let repeat = 0; repeat < repeats; ++repeat) {
-    run('check_cancel', mode, repeat, repeat % 2 ? ['wait'] : []);
-    run('check_migration_stages', mode, repeat);
-    if (repeat % 10 === 9 || repeat + 1 === repeats)
-      console.log(mode, `cancel/migration ${repeat + 1}/${repeats} PASS`);
-  }
+run('check_wakeup', 0);
+run('check_fairness', 0);
+for (const test of ['test_scheduler_basic', 'test_iomanager_cancel', 'test_timer', 'test_fiber_sync', 'test_fiber_errno']) {
+  run(test, 0);
+  console.log(test, 'PASS');
+}
+for (let repeat = 0; repeat < repeats; ++repeat) {
+  run('check_cancel', repeat, repeat % 2 ? ['wait'] : []);
+  run('check_migration_stages', repeat);
+  if (repeat % 10 === 9 || repeat + 1 === repeats)
+    console.log(`cancel/migration ${repeat + 1}/${repeats} PASS`);
 }
 console.log(`PASS ${records.length} processes; timings and complete output: ${output}`);

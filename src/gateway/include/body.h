@@ -51,6 +51,7 @@ public:
     bool isFinished() const { return m_finished; }
     bool hasError() const { return m_error; }
     BodyReadError errorCode() const { return m_errorCode; }
+    int ioError() const { return m_ioError; }
     void setMaxBodySize(uint64_t maxBodySize) { m_maxBodySize = maxBodySize; }
     void setFillObserver(std::function<void(size_t)> cb) { m_onFill = std::move(cb); }
 
@@ -64,7 +65,8 @@ private:
     bool readLine(std::string& line);
     bool accountBytes(uint64_t n);
     void setError(BodyReadError code);
-    void notifyFill();
+    int fill();
+    bool endChunk();
 
 private:
     BodyFraming  m_framing;
@@ -78,7 +80,8 @@ private:
     uint64_t     m_maxBodySize = UINT64_MAX;
     std::function<void(size_t)> m_onFill;
     // chunked 状态
-    bool         m_chunkDone = false;
+    int          m_ioError = 0;
+    bool         m_chunkEnd = false;
     uint64_t     m_chunk_left = 0;
 };
 

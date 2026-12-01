@@ -1,5 +1,6 @@
 #include "body.h"
 #include "net_socket.h"
+#include "fiber.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cerrno>
@@ -47,10 +48,11 @@ BodyReader::BodyReader(BodyFraming framing, uint64_t contentLength,
     }
 }
 
-void BodyReader::notifyFill() {
-    if(m_onFill && m_buf) {
-        m_onFill(m_buf->readable());
-    }
+int BodyReader::fill() {
+    int n = m_buf->fill(m_sock);
+    m_ioError = n < 0 ? GetFiberErrno() : 0;
+    if(n > 0 && m_onFill) m_onFill(m_buf->readable());
+    return n;
 }
 
 // 确保缓冲至少 n 字节可读;不够则 fill。返回 false=对端关闭/错误
@@ -60,12 +62,11 @@ bool BodyReader::ensure(size_t n) {
             setError(BodyReadError::IO);
             return false;
         }
-        int rt = m_buf->fill(m_sock);
+        int rt = fill();
         if(rt <= 0) {
             setError(BodyReadError::IO);
             return false;
         }
-        notifyFill();
     }
     return true;
 }
@@ -92,12 +93,11 @@ bool BodyReader::readLine(std::string& line) {
             setError(BodyReadError::IO);
             return false;
         }
-        int rt = m_buf->fill(m_sock);
+        int rt = fill();
         if(rt <= 0) {
             setError(BodyReadError::IO);
             return false;
         }
-        notifyFill();
     }
 }
 
@@ -144,14 +144,13 @@ int BodyReader::read_clen(std::string& out) {
             m_finished = true;
             return -1;
         }
-        int rt = m_buf->fill(m_sock);
+        int rt = fill();
         if(rt <= 0) {
             // body 未读够却关闭/出错
             setError(BodyReadError::IO);
             m_finished = true;
             return -1;
         }
-        notifyFill();
     }
     size_t take = m_buf->readable();
     if(take > m_remaining) take = m_remaining;
@@ -169,6 +168,7 @@ int BodyReader::read_clen(std::string& out) {
 
 // chunked 解码:读一帧 <hexlen>\r\n<data>\r\n,0 长度帧结束
 int BodyReader::readChunked(std::string& out) {
+    if(m_chunkEnd && !endChunk()) return -1;
     if(m_chunk_left == 0) {
         // 读长度行
         std::string lenLine;
@@ -225,13 +225,12 @@ int BodyReader::readChunked(std::string& out) {
             m_finished = true;
             return -1;
         }
-        int rt = m_buf->fill(m_sock);
+        int rt = fill();
         if(rt <= 0) {
             setError(BodyReadError::IO);
             m_finished = true;
             return -1;
         }
-        notifyFill();
     }
     size_t take = m_buf->readable();
     if(take > m_chunk_left) {
@@ -241,21 +240,21 @@ int BodyReader::readChunked(std::string& out) {
     m_buf->consume(take);
     m_chunk_left -= take;
 
-    if(m_chunk_left == 0) {
-        // 读掉数据后的 \r\n
-        if(!ensure(2)) {
-            m_finished = true;
-            if(!m_error) setError(BodyReadError::IO);
-            return -1;
-        }
-        if(m_buf->peek()[0] != '\r' || m_buf->peek()[1] != '\n') {
-            setError(BodyReadError::MALFORMED);
-            m_finished = true;
-            return -1;
-        }
-        m_buf->consume(2);
-    }
+    m_chunkEnd = m_chunk_left == 0;
+    // 末尾 CRLF 跨读时先交付正文，下一次推进再检查分隔符。
+    if(m_chunkEnd && m_buf->readable() >= 2 && !endChunk()) return -1;
     return (int)take;
+}
+
+bool BodyReader::endChunk() {
+    if(!ensure(2)) return false;
+    if(m_buf->peek()[0] != '\r' || m_buf->peek()[1] != '\n') {
+        setError(BodyReadError::MALFORMED);
+        return false;
+    }
+    m_buf->consume(2);
+    m_chunkEnd = false;
+    return true;
 }
 
 // until-close:一直读到对端关闭(响应无 CL/无 chunked 时用)
@@ -265,7 +264,7 @@ int BodyReader::read_until_close(std::string& out) {
             m_finished = true;
             return 0;
         }
-        int rt = m_buf->fill(m_sock);
+        int rt = fill();
         if(rt <= 0) {
             if(rt < 0) {
                 setError(BodyReadError::IO);
@@ -273,7 +272,6 @@ int BodyReader::read_until_close(std::string& out) {
             m_finished = true;
             return rt < 0 ? -1 : 0;
         }
-        notifyFill();
     }
     size_t take = m_buf->readable();
     if(!accountBytes(take)) {

@@ -1,7 +1,12 @@
 # TLS 协议层接入计划：OpenSSL 内存 BIO
 
+自 2026-12-01 起，本文件作为历史基线。当前方案以新版两份文档为准。旧文保留了原探针记录和早期方案，供追溯设计变化。
+
+- [Bronx TLS 子系统升级计划（2026-12-01）](<Bronx TLS 子系统升级计划（2026-12-01）.md>)
+- [Bronx TLS 子系统详细设计（2026-12-01）](<Bronx TLS 子系统详细设计（2026-12-01）.md>)
+
 日期：2026-11-27。
-状态：当前开发计划，尚未实施。本文基于当前源码、CMake 和本会话的 OpenSSL 核查，不沿用历史压测结论。
+状态：历史计划，尚未实施。本文基于编写时的源码、CMake 和 OpenSSL 核查。
 编写时源码基线：`d7b470e`；已有未提交的 [Beast 迁移计划](BEAST_MIGRATION_PLAN.md)，本文不改写该文件。
 
 ## 1. 目标与已经确定的方向
@@ -281,7 +286,7 @@ P0 固定维护中的具体修补版，记录发行来源、校验值、编译�
 | --- | --- | --- |
 | P0：版本与边界 | 锁定 OpenSSL 3.5 修补版，统一 JWT/运行时依赖，整理 TLS 配置/错误合同，复核默认 provider 和初始化行为 | 普通构建版本一致；本计划第 3 节接缝在目标版本重新核对，无需内核/OpenSSL 源码补丁 |
 | P1：纯内存引擎 | 实现 BxTls/不可变配置、有限 BIO pair、错误短步骤、握手/记录/关闭；不接 socket | 纯内存测试通过，能制造 WANT 与截断，借用指针不跨 yield，调用引擎没有网络 I/O |
-| P2：Stream 驱动 | 实现单引擎拥有者、收发泵、通知/背压、Stream 返回与取消；结合真实 BxIoManager | 两种调度模式、真实迁移、双向同时传输、小缓冲和取消竞争通过；deadline 内退出，无遗留 Fiber/fd |
+| P2：Stream 驱动 | 实现单引擎拥有者、收发泵、通知/背压、Stream 返回与取消；结合真实 BxIoManager | 实际 worker 迁移、双向同时传输、小缓冲和取消竞争通过，deadline 内退出且无遗留 Fiber/fd |
 | P3：网关入口 | Beast 边界稳定后适配 InBuf/BodyReader/SendAll/连接，加入原生 HTTPS 配置与证书快照 | HTTP 明文入口回归通过；HTTPS 业务和证书重载通过，旧连接稳定、新连接取新配置 |
 | P4：上游与池 | 适配 acquire/release、新连接握手、TLS 身份、健康检查、pool 代次与错误统计 | 证书负例正确失败，健康检查同政策；控制消息不误判，脏连接不复用，原重试权限保持 |
 | P5：隧道与停止 | 适配 WS 双泵、预读、半关闭政策、产品 drain/stop 与池退役 | 四种明文/TLS 两侧组合通过，双向不互锁，所有关闭/取消都有确定退出路径 |
@@ -305,7 +310,7 @@ P0 固定维护中的具体修补版，记录发行来源、校验值、编译�
 
 测试证书由 libcrypto 在隔离 `/tmp` 夹具生成，包含 DNS/IP SAN、临时 CA 和正/负例；不读取产品私钥，不依赖外部 HTTP 工具或公网。检查不信任 CA、错误主机/IP、过期/未生效证书、错误用途/链、ALPN 不匹配、原始 FIN 截断和无响应 peer。记录测试时钟与证书期限，避免测试证书自然过期使结果失真。
 
-协程专项必须在真实 `BxFiber/BxScheduler/BxIoManager` 下覆盖 SharedFifo、WorkStealing，并确认发生实际 worker 迁移。交错多条 TLS 连接与 JWT 操作，在计算步骤之间故意污染 ERR 队列；验证不读串错误且 raw errno/网络 Fiber 错误正确传递。禁止只以“开了两个线程”或原始 BxCtx 探针代表真实调度集成。
+协程专项必须在真实 `BxFiber/BxScheduler/BxIoManager` 下运行，并确认 work stealing 实际发生 worker 迁移。交错多条 TLS 连接与 JWT 操作，在计算步骤之间故意污染 ERR 队列；验证不读串错误且 raw errno/网络 Fiber 错误正确传递。禁止只以“开了两个线程”或原始 BxCtx 探针代表真实调度集成。
 
 同连接专项覆盖双向同时写、读端挂起时反向写、发送队列满、接收队列满、写 pending 时取消、密文部分发送后失败、WANT_READ 带待发输出、KeyUpdate/票据、close_notify 与仍有明文、超时和停止并发。内存有界、无丢失唤醒、无跨等待持锁、无 use-after-free 是 P2 的进入门槛。
 
@@ -367,7 +372,7 @@ cmake --build build-bx-tsan --target test_tls_stream test_gw_tls --parallel 4
 - [ ] 入站/上游/健康检查/池/WS 均已适配；原生 https 来源可信，SNI、名称、链、ALPN 验证完整。
 - [ ] deadline、取消、正常关闭、截断和 stop/drain 可退出；辅助 Fiber 先退出再释放 SSL。
 - [ ] 配置快照不可变、在途连接保活、池代次隔离，无动态全局 cleanup 或活动 SSL_CTX 原地修改。
-- [ ] 明文入口、产品生命周期、ipban 回归通过；两种调度模式、优化构建和 sanitizer 结果按实际记录。
+- [ ] 明文入口、产品生命周期、ipban 回归通过，记录 work stealing 下的优化构建和 sanitizer 结果。
 - [ ] 第 12 节风格审查通过；交接区分改动、已跑测试、运行/部署状态、未跑项与半关闭等剩余限制。
 
 ## 12. 代码风格与组织要求（必须遵守）

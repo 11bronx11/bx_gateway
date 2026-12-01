@@ -42,7 +42,7 @@ void clean_probe() {
     BxFiber::Current();
     const auto alive = BxFiber::AliveCount();
     {
-        BxIoManager iom(2, "sanitizer", false, bronx_test::schedulerMode());
+        BxIoManager iom(2, "sanitizer");
         const auto ids = workers(iom);
         FiberMutex mutex;
         int guarded = 0;

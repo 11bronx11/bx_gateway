@@ -11,6 +11,7 @@
 #include <unordered_map>
 #include <vector>
 #include "up_ret.h"
+#include "sse.h"
 
 namespace bronx {
 namespace gateway {
@@ -85,6 +86,13 @@ public:
     void wsOpen()              { ++wsOpenCount; ++wsActive; }
     void wsClose()             { ++wsCloseCount; decrGauge(wsActive); }
     void recordWsDuration(uint64_t ms) { wsDurationSum += ms; }
+    void sseOpen(uint64_t ms) { ++sseOpened; ++sseActive; sseHeadMs += ms; }
+    void sseFirst(uint64_t ms) { ++sseFirstCount; sseFirstMs += ms; }
+    void sseClose(SseEnd end, uint64_t ms) {
+        ++sseEnded[(size_t)end];
+        sseDurationMs += ms;
+        decrGauge(sseActive);
+    }
     void note_sync_apply(bool delta, bool ok) { ++syncApply[(delta ? 1 : 0) * 2 + (ok ? 0 : 1)]; }
     void note_sync_resync(size_t why) { if(why < syncResync.size()) ++syncResync[why]; }
     void incr_epoch_change() { ++epochChanges; }
@@ -168,6 +176,9 @@ public:
         uint64_t writeFail, finish500, wsOpen, wsClose;
         int64_t wsActive;
         double wsDurationMs;
+        uint64_t sseOpened, sseHeadMs, sseFirstCount, sseFirstMs, sseDurationMs;
+        int64_t sseActive;
+        std::array<uint64_t, (size_t)SseEnd::COUNT> sseEnded;
         // 延迟
         uint64_t latCount;
         double   latAvgMs, latP50Ms, latP99Ms;
@@ -218,6 +229,9 @@ private:
     std::atomic<uint64_t> writeFail{0}, finish500{0};
     std::atomic<uint64_t> wsOpenCount{0}, wsCloseCount{0}, wsDurationSum{0};
     std::atomic<int64_t> wsActive{0};
+    std::atomic<int64_t> sseActive{0};
+    std::atomic<uint64_t> sseOpened{0}, sseHeadMs{0}, sseFirstCount{0}, sseFirstMs{0}, sseDurationMs{0};
+    std::array<std::atomic<uint64_t>, (size_t)SseEnd::COUNT> sseEnded{};
 
     std::array<std::atomic<uint64_t>, 12> latBuckets;
     std::atomic<uint64_t> latSum{0}, latCount{0};

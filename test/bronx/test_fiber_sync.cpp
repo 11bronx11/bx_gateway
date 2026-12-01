@@ -1,4 +1,3 @@
-#include "scheduler_test_mode.h"
 #include "fiber_sync.h"
 #include "fiber_queue.h"
 #include "task_queue.h"
@@ -10,7 +9,7 @@
 using namespace bronx;
 
 static void test_lock_condition() {
-    BxIoManager iom(2, "sync-test", false, bronx_test::schedulerMode());
+    BxIoManager iom(2, "sync-test");
     FiberMutex mutex;
     FiberCondition condition;
     int value = 0;
@@ -22,7 +21,7 @@ static void test_lock_condition() {
 }
 
 static void test_queue() {
-    BxIoManager iom(2, "queue-test", false, bronx_test::schedulerMode());
+    BxIoManager iom(2, "queue-test");
     BxFiberQueue<int> queue(2);
     std::atomic<int> sum{0};
     iom.post([&] { for (int i=0;i<20;++i) TEST_CHECK(queue.push(i)); queue.close(); });
@@ -33,7 +32,7 @@ static void test_queue() {
 }
 
 static void test_task_queue() {
-    BxIoManager iom(2, "task-test", false, bronx_test::schedulerMode());
+    BxIoManager iom(2, "task-test");
     auto scope = iom.createTaskScope();
     auto queue = scope->createQueue(8, 2);
     TEST_CHECK(queue != nullptr);
@@ -53,7 +52,7 @@ static void test_automatic_scope_close() {
     std::atomic<int> done{0};
     std::shared_ptr<TaskQueue> queue;
     {
-        BxIoManager iom(2, "scope-stop-test", false, bronx_test::schedulerMode());
+        BxIoManager iom(2, "scope-stop-test");
         auto scope = iom.createTaskScope();
         queue = scope->createQueue(4, 1);
         TEST_CHECK(queue && queue->submit([&]{ ++done; }));

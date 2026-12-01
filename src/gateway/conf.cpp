@@ -328,6 +328,14 @@ static Router::ptr parse_router(const YAML::Node& node, const UpstreamRegistry& 
             if(rh["remove"] && rh["remove"].IsSequence())
                 for(const auto& k : rh["remove"]) rule.reqHeaderRemove.push_back(k.as<std::string>());
         }
+        if(auto sse = r["sse"]) {
+            const std::string prefix = "route[" + rule.name + "].sse";
+            if(!sse.IsMap()) throw std::runtime_error(prefix + " must be a map");
+            rule.sse.readIdleMs = clampPositiveU32(sse, "read_idle_ms", 0, prefix, 0);
+            rule.sse.writeMs = clampPositiveU32(sse, "write_ms", 0, prefix, 0);
+            rule.sse.maxMs = clampPositiveU32(sse, "max_ms", 0, prefix, 0);
+            if(sse["no_buffer"]) rule.sse.noBuffer = sse["no_buffer"].as<bool>();
+        }
         if(r["rate_limit"]) {
             const auto& rl = r["rate_limit"];
             rule.rateLimitEnabled      = rl["enabled"]        ? rl["enabled"].as<bool>()     : false;

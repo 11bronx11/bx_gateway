@@ -13,6 +13,7 @@
 
 namespace bronx{
 class TaskScope;
+class BxFdCtx;
 
 // I/O 协程调度器 = BxScheduler + BxTimerManager + epoll,整个 reactor 的核心。
 // 思路:等 fd 读写 = 挂起协程,事件就绪再恢复。armEvent 注册关注 -> 业务协程 yield ->
@@ -28,15 +29,15 @@ public:
     using ptr = std::shared_ptr<BxIoManager>;
     using RWMutexType = BxRwMutex;
 
-    // 只关心读写两类
     enum Event{
         EV_NONE  = 0x0,
         EV_IN  = 0x1,     // EPOLLIN
-        EV_OUT = 0x4      // EPOLLOUT
+        EV_OUT = 0x4,     // EPOLLOUT
+        EV_HUP = 0x10     // EPOLLHUP / EPOLLERR，回调专用
     };
 
 private:
-    // 一个 fd 的上下文:读/写各一份事件回调,加一把锁。
+    // 一个 fd 的上下文，读、写和挂断各占一个槽。
     struct FdContext{
         using MutexType = BxMutex;
         // 一个方向上要触发什么:在哪个调度器上、恢复哪个协程 / 调哪个 cb。
@@ -52,6 +53,7 @@ private:
 
         EventContext readCtx;
         EventContext writeCtx;
+        EventContext hupCtx;
         int fd = 0;
         Event events = EV_NONE;    // 当前已注册的事件
         MutexType mutex;
@@ -60,13 +62,13 @@ private:
 public:
     // bindWorkers=true 时把 epoll worker 线程绑核(减 cache 迁移);默认 false 保持旧行为,
     // 老调用点(gateway 的 17 处构造)零改。
-    BxIoManager(size_t threads = 1, const std::string& name = "", bool bindWorkers = false,
-                Mode mode = DefaultMode());
+    BxIoManager(size_t threads = 1, const std::string& name = "", bool bindWorkers = false);
     ~BxIoManager();
 
     // 注册 fd 事件,就绪时调度 cb(cb 为空则恢复当前协程)。返回 0 成功 / -1 失败。
     // Hook 的 do_io 遇 EAGAIN 时调它,顺便把本 manager 记为该 fd 的 owner。
-    int armEvent(int fd, Event event, std::function<void()> cb = nullptr);
+    int armEvent(int fd, Event event, std::function<void()> cb = nullptr,
+                 const std::shared_ptr<BxFdCtx>& expected = {});
 
     // 删掉某事件,不触发回调。
     bool dropEvent(int fd, Event event);

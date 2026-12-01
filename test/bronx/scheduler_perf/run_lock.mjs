@@ -11,6 +11,7 @@ if (!Number.isInteger(repeats) || repeats < 1) throw new Error('repeat count mus
 if (!['basic', 'long', 'longer', 'mixed'].includes(suite)) throw new Error('unknown benchmark suite');
 mkdirSync(output, { recursive: true });
 const executable = join(build, 'bench_lock');
+const mode = 'steal';
 const command = (name, args) => spawnSync(name, args, { encoding: 'utf8' }).stdout?.trim();
 writeFileSync(join(output, 'environment.json'), JSON.stringify({
   date: new Date().toISOString(), head: command('git', ['rev-parse', 'HEAD']),
@@ -45,46 +46,44 @@ const records = [];
 const raw = join(output, 'raw.jsonl');
 writeFileSync(raw, '');
 for (let round = 0; round <= repeats; ++round) {
-  for (const mode of round % 2 ? ['steal', 'shared'] : ['shared', 'steal']) {
-    for (const test of cases) {
-      for (const lock of round % 2 ? ['fiber', 'thread'] : ['thread', 'fiber']) {
-        const args = [lock, test.workload, mode, String(test.workers)];
-        if (test.rounds || test.hold_ms) args.push(String(test.rounds || 1));
-        if (test.hold_ms) args.push(String(test.hold_ms), String(test.clients));
-        const multiplier = test.workload === 'mixed' ? 2 : 1;
-        const serialMs = test.workload.startsWith('long_') || test.workload === 'mixed'
-          ? multiplier * test.clients * test.rounds * test.hold_ms : 0;
-        const result = spawnSync(executable, args, {
-          encoding: 'utf8', timeout: Math.max(15000, serialMs * 1.5 + 5000), maxBuffer: 2e6,
-        });
-        const line = result.stdout?.split('\n').find(s => s.startsWith('RESULT '));
-        if (result.status !== 0 || !line) {
-          const failure = { round, mode, lock, ...test, status: result.status,
-            signal: result.signal, error: result.error?.message, stdout: result.stdout, stderr: result.stderr };
-          appendFileSync(raw, JSON.stringify({ failure }) + '\n');
-          console.error(failure);
-          process.exit(1);
-        }
-        const record = { round, warmup: round === 0, ...JSON.parse(line.slice(7)) };
-        records.push(record);
-        appendFileSync(raw, JSON.stringify(record) + '\n');
-        if (test.workload.startsWith('long_') && (record.verified !== test.clients * test.rounds
-            || record.operations !== record.verified || record.max_inside !== 1)) {
-          throw new Error(`resource integrity check failed: ${JSON.stringify(record)}`);
-        }
-        if (test.workload === 'mixed' && (record.verified !== 2 * test.clients * test.rounds
-            || record.operations !== record.verified || record.max_inside !== 1
-            || record.parallel_resources < 1 || record.parallel_resources > 2
-            || lock === 'fiber' && record.parallel_resources !== 2)) {
-          throw new Error(`mixed resource integrity check failed: ${JSON.stringify(record)}`);
-        }
-        if (['held', 'wait'].includes(test.workload)
-            && record.probe_before_unlock !== (lock === 'fiber')) {
-          throw new Error(`unexpected unrelated-task progress: ${JSON.stringify(record)}`);
-        }
+  for (const test of cases) {
+    for (const lock of round % 2 ? ['fiber', 'thread'] : ['thread', 'fiber']) {
+      const args = [lock, test.workload, String(test.workers)];
+      if (test.rounds || test.hold_ms) args.push(String(test.rounds || 1));
+      if (test.hold_ms) args.push(String(test.hold_ms), String(test.clients));
+      const multiplier = test.workload === 'mixed' ? 2 : 1;
+      const serialMs = test.workload.startsWith('long_') || test.workload === 'mixed'
+        ? multiplier * test.clients * test.rounds * test.hold_ms : 0;
+      const result = spawnSync(executable, args, {
+        encoding: 'utf8', timeout: Math.max(15000, serialMs * 1.5 + 5000), maxBuffer: 2e6,
+      });
+      const line = result.stdout?.split('\n').find(s => s.startsWith('RESULT '));
+      if (result.status !== 0 || !line) {
+        const failure = { round, mode, lock, ...test, status: result.status,
+          signal: result.signal, error: result.error?.message, stdout: result.stdout, stderr: result.stderr };
+        appendFileSync(raw, JSON.stringify({ failure }) + '\n');
+        console.error(failure);
+        process.exit(1);
       }
-      if (['longer', 'mixed'].includes(suite)) console.log(`${mode} ${test.workload} hold=${test.hold_ms}ms round=${round}/${repeats} complete`);
+      const record = { round, warmup: round === 0, ...JSON.parse(line.slice(7)) };
+      records.push(record);
+      appendFileSync(raw, JSON.stringify(record) + '\n');
+      if (test.workload.startsWith('long_') && (record.verified !== test.clients * test.rounds
+          || record.operations !== record.verified || record.max_inside !== 1)) {
+        throw new Error(`resource integrity check failed: ${JSON.stringify(record)}`);
+      }
+      if (test.workload === 'mixed' && (record.verified !== 2 * test.clients * test.rounds
+          || record.operations !== record.verified || record.max_inside !== 1
+          || record.parallel_resources < 1 || record.parallel_resources > 2
+          || lock === 'fiber' && record.parallel_resources !== 2)) {
+        throw new Error(`mixed resource integrity check failed: ${JSON.stringify(record)}`);
+      }
+      if (['held', 'wait'].includes(test.workload)
+          && record.probe_before_unlock !== (lock === 'fiber')) {
+        throw new Error(`unexpected unrelated-task progress: ${JSON.stringify(record)}`);
+      }
     }
+    if (['longer', 'mixed'].includes(suite)) console.log(`${mode} ${test.workload} hold=${test.hold_ms}ms round=${round}/${repeats} complete`);
   }
   console.log(`lock comparison round ${round}/${repeats} complete`);
 }
@@ -102,7 +101,7 @@ const lines = suite === 'mixed'
     '|---|---|---:|---:|---:|---:|---:|---:|']
   : ['| Scheduler | Workload | Workers | Thread wall ms | Fiber wall ms | Thread probe us | Fiber probe us |',
     '|---|---|---:|---:|---:|---:|---:|'];
-for (const mode of ['shared', 'steal']) for (const test of cases) {
+for (const test of cases) {
   const row = { mode, ...test };
   for (const lock of ['thread', 'fiber']) {
     const selected = records.filter(r => !r.warmup && r.mode === mode && r.lock === lock

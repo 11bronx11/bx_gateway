@@ -5,7 +5,6 @@
 // 这是"整条链路常规可用"的运行证据(非阅读)。
 
 #include "test_util.h"
-#include "scheduler_test_mode.h"
 #include "config.h"
 #include "log.h"
 #include "reactor.h"
@@ -97,7 +96,7 @@ static void test_config_case_insensitive() {
 
 // 3. 全链路:BxIoManager + BxTcpServer + 真实 client 往返
 static void test_full_chain() {
-    bronx::BxIoManager iom(2, "chain", false, bronx_test::schedulerMode());
+    bronx::BxIoManager iom(2, "chain");
     EchoServer::ptr server(new EchoServer(&iom, &iom));
     auto addr = bronx::BxAddress::LookupAny("127.0.0.1:0");
     TEST_CHECK_MSG(addr != nullptr, "resolve addr failed");

@@ -59,15 +59,13 @@ class Client:
         self.socket.close()
 
 
-def app_case(binary, env, output, mode, case, stop_signal):
+def app_case(binary, env, output, case, stop_signal):
     with tempfile.TemporaryDirectory(prefix='bronx_abstraction_app_') as temp:
         directory = Path(temp)
         config, ready = directory / 'framework.yml', directory / 'ready'
         diagnostic, process_log = directory / 'diagnostic.log', directory / 'process.log'
         files = [directory / f'probe-{i}.log' for i in range(4)]
-        original = int(mode == 'steal')
         current = {
-            'scheduler': {'mode': 'work_stealing' if original else 'shared'},
             'cpu_pool': {'threads': 1, 'max_queue': 8},
             'tcp_server': {'recv_timeout': 10000},
             'probe': {'revision': 0, 'throw_reload': 0},
@@ -112,36 +110,34 @@ def app_case(binary, env, output, mode, case, stop_signal):
                     check(process.poll() is None, 'framework exited unexpectedly')
                     sequence += 1
                     result = client.request(name or f'poll-{sequence}')
-                    check(result['existing'] == original, 'live scheduler unexpectedly changed')
                     check(result['pool_threads'] == 1, 'live CPU pool unexpectedly resized')
                     check(result['recv_timeout'] == 10000, 'existing server timeout changed')
                     return result
 
                 first = query('initial')
-                check(first['default'] == original and first['reloads'] == 0, 'startup config')
+                check(first['revision'] == 0 and first['reloads'] == 0, 'startup config')
                 transcript.append(first)
 
-                def reload_ok(count, name, expected_mode):
+                def reload_ok(count, name):
                     write_config()
                     process.send_signal(signal.SIGHUP)
                     await_predicate(lambda: query()['reloads'] == count
                                     and query()['fresh_tasks'] == count, 'reload callback incomplete')
                     result = query(name)
-                    check(result['fresh'] == expected_mode and result['default'] == expected_mode,
-                          'new scheduler did not use reloaded mode')
                     check(result['revision'] == current['probe']['revision'], 'revision not updated')
                     transcript.append(result)
 
                 def invalid():
                     before = query()['reloads']
                     errors = read(diagnostic).count('reload config failed')
-                    current['scheduler']['mode'] = 'invalid-mode'
-                    write_config()
+                    probe = {**current['probe'], 'revision': 'invalid-revision'}
+                    write_config(json.dumps({**current, 'probe': probe}))
                     process.send_signal(signal.SIGHUP)
                     await_predicate(lambda: read(diagnostic).count('reload config failed') > errors
                                     or query()['reloads'] > before, 'invalid reload not observed')
                     result = query('invalid')
                     check(result['reloads'] == before, 'invalid typed config invoked success hook')
+                    check(result['revision'] == current['probe']['revision'], 'invalid revision was applied')
                     check(read(diagnostic).count('reload config failed') > errors,
                           'invalid typed config did not report failure')
                     transcript.append(result)
@@ -169,8 +165,7 @@ def app_case(binary, env, output, mode, case, stop_signal):
                         try:
                             connection = Client(port)
                             while not traffic_stop.is_set():
-                                value = connection.request(f'traffic-{index}-{traffic_count[index]}')
-                                check(value['existing'] == original, 'traffic scheduler changed')
+                                connection.request(f'traffic-{index}-{traffic_count[index]}')
                                 traffic_count[index] += 1
                                 traffic_stop.wait(.002)
                         except Exception as error:
@@ -184,24 +179,22 @@ def app_case(binary, env, output, mode, case, stop_signal):
                         traffic_threads.append(thread)
                         thread.start()
                     await_predicate(lambda: min(traffic_count) >= 3, 'traffic did not start')
-                    current['scheduler']['mode'] = 'shared' if original else 'work_stealing'
                     current['cpu_pool']['threads'] = 2
                     current['tcp_server']['recv_timeout'] = 50
                     current['probe']['revision'] = 1
                     current['logs'][1]['level'] = 'debug'
                     current['logs'][1]['appenders'][0]['file'] = str(files[1])
-                    reload_ok(1, 'debug', 1 - original)
+                    reload_ok(1, 'debug')
                     # An identical YAML still calls onReload; appenders must not duplicate.
-                    reload_ok(2, 'same', 1 - original)
-                    current['scheduler']['mode'] = 'work_stealing' if original else 'shared'
+                    reload_ok(2, 'same')
                     current['probe']['revision'] = 2
                     current['logs'][1]['level'] = 'warn'
                     current['logs'][1]['appenders'][0].update(file=str(files[2]), **{'async': False})
-                    reload_ok(3, 'warn', original)
+                    reload_ok(3, 'warn')
                     current['probe']['revision'] = 3
                     current['logs'][1]['level'] = 'info'
                     current['logs'][1]['appenders'][0].update(file=str(files[3]), **{'async': True})
-                    reload_ok(4, 'info', original)
+                    reload_ok(4, 'info')
                     traffic_stop.set()
                     for thread in traffic_threads:
                         thread.join(5)
@@ -211,7 +204,7 @@ def app_case(binary, env, output, mode, case, stop_signal):
                     for bad in ('malformed', 'missing'):
                         errors = read(diagnostic).count('reload config failed')
                         if bad == 'malformed':
-                            write_config('scheduler: [')
+                            write_config('probe: [')
                         else:
                             config.rename(directory / 'hidden.yml')
                         process.send_signal(signal.SIGHUP)
@@ -219,8 +212,7 @@ def app_case(binary, env, output, mode, case, stop_signal):
                                         bad + ' reload did not fail')
                         check(query()['reloads'] == 4, bad + ' YAML invoked success hook')
                     invalid()
-                    current['scheduler']['mode'] = 'work_stealing' if original else 'shared'
-                    reload_ok(5, 'recovered', original)
+                    reload_ok(5, 'recovered')
                     throwing(1)
                     throwing(2)
                     current['probe']['throw_reload'] = 0
@@ -284,15 +276,15 @@ def startup_case(binary, env, output, kind):
         config = directory / 'framework.yml'
         ready = directory / 'ready'
         if kind == 'malformed':
-            config.write_text('scheduler: [')
+            config.write_text('probe: [')
         elif kind == 'typed':
-            config.write_text('scheduler: {mode: invalid-mode}')
+            config.write_text('probe: {revision: invalid-revision}')
         elif kind in ('directory-malformed', 'directory-typed'):
             config = directory / 'config'
             config.mkdir()
             (config / '00-base.yml').write_text('cpu_pool: {threads: 1}')
-            (config / '10-bad.yml').write_text('scheduler: [' if kind.endswith('malformed')
-                                              else 'scheduler: {mode: invalid-mode}')
+            (config / '10-bad.yml').write_text('probe: [' if kind.endswith('malformed')
+                                              else 'probe: {revision: invalid-revision}')
         result = subprocess.run(['timeout', '--kill-after=3', '15', str(binary), '-c', str(config)],
             cwd=directory, env={**env, 'BRONX_ABSTRACTION_READY': str(ready)},
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -340,8 +332,10 @@ def main():
     tracked = subprocess.check_output(['git', 'ls-files', '--cached', '--others', '--exclude-standard',
                                       'src', 'test', 'CMakeLists.txt'], cwd=ROOT, text=True)
     for file in sorted(tracked.splitlines()):
-        source_hash.update(file.encode())
-        source_hash.update((ROOT / file).read_bytes())
+        path = ROOT / file
+        if path.is_file():
+            source_hash.update(file.encode())
+            source_hash.update(path.read_bytes())
     results = []
     metadata = dict(build=str(build), sanitizer=sanitizer, sourceSha256=source_hash.hexdigest(),
                     stage=args.stage, rounds=args.rounds, results=results)
@@ -359,11 +353,11 @@ def main():
         (output / 'results.json').write_text(json.dumps(metadata, indent=2))
         print('PASS' if error is None else 'FAIL', name, error or '', flush=True)
 
-    def direct(target, mode, name):
+    def direct(target, name):
         with tempfile.TemporaryDirectory(prefix='bronx_abstraction_run_') as directory:
             result = subprocess.run(['timeout', '--kill-after=5', '90',
                                      str(build / 'test/bronx' / target)], cwd=directory,
-                                    env={**env, 'BRONX_TEST_SCHEDULER': mode},
+                                    env=env,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         (output / (name + '.log')).write_text(result.stdout)
         check(result.returncode == 0, f'exit={result.returncode}; see {name}.log')
@@ -373,19 +367,18 @@ def main():
 
     for iteration in range(args.rounds):
         for target in targets:
-            for mode in (['shared', 'steal'] if target in NETWORK else ['none']):
-                name = f'{target}-{mode}-{iteration + 1}'
-                record(name, lambda: direct(target, mode, name))
+            name = f'{target}-{iteration + 1}'
+            record(name, lambda: direct(target, name))
         if args.stage in ('full', 'startup'):
             for kind in ['missing', 'malformed', 'typed', 'directory-malformed', 'directory-typed']:
                 name = f'startup-{kind}-{iteration + 1}'
                 record(name, lambda: startup_case(build / 'test/bronx/test_framework_app', env,
                                                   output / (name + '.log'), kind))
-        for mode in ([] if args.stage == 'startup' else ['shared', 'steal']):
+        if args.stage != 'startup':
             for stop in [signal.SIGTERM, signal.SIGINT]:
-                name = f'app-{args.case}-{mode}-{stop.name}-{iteration + 1}'
+                name = f'app-{args.case}-{stop.name}-{iteration + 1}'
                 record(name, lambda: app_case(build / 'test/bronx/test_framework_app', env,
-                                              output / name, mode, args.case, stop))
+                                              output / name, args.case, stop))
     print(f'Passed {sum(r["ok"] for r in results)}/{len(results)}; {output}', flush=True)
     return int(any(not r['ok'] for r in results))
 

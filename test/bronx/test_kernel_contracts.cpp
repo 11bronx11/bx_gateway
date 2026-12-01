@@ -103,7 +103,7 @@ static void config_contracts() {
 }
 
 static void nonblocking_message() {
-    BxIoManager iom(1, "message-flags", false, bronx_test::schedulerMode());
+    BxIoManager iom(1, "message-flags");
     std::atomic<bool> done{false};
     require(iom.post([&] {
         int pair[2];

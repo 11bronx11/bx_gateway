@@ -44,9 +44,11 @@ public:
     // 回写响应头(用于流式响应:之后多次 sendBodyChunk)。
     int sendResponseHead(const GwResponse::ptr& rsp);
     // 上游转发专用:回写上游响应头,保留其状态/头,仅处理与客户端的 Connection/版本。
-    int sendResponseHeadRaw(const GwResponse::ptr& rsp);
-    // 流式写一块 body(按 rsp 的分帧编码)。
+    int sendResponseHeadRaw(const GwResponse::ptr& rsp, uint64_t writeMs = 0);
+    // 写已经编码好的线上字节。
     int sendBodyChunk(const char* data, size_t len);
+    int sendStreamChunk(BodyFraming framing, const std::string& block, uint64_t writeMs = 0);
+    bool finishStream(BodyFraming framing, uint64_t writeMs = 0);
     // 原始隧道已自行写出响应头时调用,只更新连接循环的响应状态。
     void mark_raw_sent(int status);
     void markWriteFail(int status = 0);
@@ -62,7 +64,7 @@ public:
 private:
     // 读并解析一个请求头。返回:1 成功;0 连接正常关闭;<0 错误(已回写错误响应)。
     int read_req_head();
-    int sendAll(const char* data, size_t len);
+    int sendAll(const char* data, size_t len, uint64_t writeMs = 0);
     int req_body_err_status() const;
     bool force_body_err(const GwResponse::ptr& rsp, std::string* body);
     // 丢弃当前请求未读完的 body(keep-alive 复用前必须排空)。

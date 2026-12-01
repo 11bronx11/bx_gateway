@@ -17,17 +17,17 @@ cmake --build build-bx-scheduler-analysis --target bench_lock --parallel 2
 node test/bronx/scheduler_perf/run_lock.mjs build-bx-scheduler-analysis 5
 ```
 
-脚本依次运行 shared、steal 两种模式；每组一次热身、五次正式运行，交替两种锁的测试顺序，采用独立进程和 15 秒超时。总共 96 个进程，其中 80 个用于统计。worker 不绑核。结果写入构建目录中的 `lock-results/`，包括环境、逐次结果和中位数汇总。
+脚本使用 work stealing 调度。每组一次热身、五次正式运行，两种锁的测试顺序交替，采用独立进程和 15 秒超时。总共 48 个进程，其中 40 个用于统计。worker 不绑核。结果写入构建目录中的 `lock-results/`，包括环境、逐次结果和中位数汇总。
 
 单独运行一个例子：
 
 ```bash
-./build-bx-scheduler-analysis/bench_lock thread short shared 4 10000
-./build-bx-scheduler-analysis/bench_lock fiber short shared 4 10000
-./build-bx-scheduler-analysis/bench_lock thread held shared 4
-./build-bx-scheduler-analysis/bench_lock fiber held shared 4
-./build-bx-scheduler-analysis/bench_lock thread wait shared 2
-./build-bx-scheduler-analysis/bench_lock fiber wait shared 2
+./build-bx-scheduler-analysis/bench_lock thread short 4 10000
+./build-bx-scheduler-analysis/bench_lock fiber short 4 10000
+./build-bx-scheduler-analysis/bench_lock thread held 4
+./build-bx-scheduler-analysis/bench_lock fiber held 4
+./build-bx-scheduler-analysis/bench_lock thread wait 2
+./build-bx-scheduler-analysis/bench_lock fiber wait 2
 ```
 
 ## 场景
@@ -64,7 +64,7 @@ cmake --build build-bx-scheduler-analysis --target bench_lock --parallel 2
 node test/bronx/scheduler_perf/run_lock.mjs build-bx-scheduler-analysis 3 build-bx-scheduler-analysis/lock-long-results long
 ```
 
-这一套只测所有任务完成的总耗时，不提交无关业务探针。shared、steal 都使用 4 个 worker，不绑核；每组 1 次热身、3 次正式测量，共 64 个独立进程，采用 15 秒进程超时。
+这一套只测所有任务完成的总耗时，不提交无关业务探针。使用 4 个 worker，不绑核。每组 1 次热身、3 次正式测量，共 32 个独立进程，采用 15 秒进程超时。
 
 | workload | 并发客户端协程 | 每客户端访问次数 | 总资源访问次数 | 每次持锁时间 | 串行持锁时间合计 |
 |---|---:|---:|---:|---:|---:|
@@ -80,16 +80,16 @@ node test/bronx/scheduler_perf/run_lock.mjs build-bx-scheduler-analysis 3 build-
 每次运行检查：全部客户端完成、每个请求编号恰好执行一次、受保护计数与编号校验和正确、临界区同时进入人数始终为 1、最终资源释放。JSON 中 `verified` 等于总请求数、`max_inside` 等于 1。计时结束后才运行完整性扫描，worker 创建、发现与最终 stop 不计入 wall_ms；计时包含起跑通知和完成通知。配置参数顺序如下：
 
 ```text
-bench_lock 锁类型 workload 调度模式 worker数 每客户端访问次数 每次持锁毫秒数 客户端数
+bench_lock 锁类型 workload worker数 每客户端访问次数 每次持锁毫秒数 客户端数
 ```
 
 例如：
 
 ```bash
-./build-bx-scheduler-analysis/bench_lock thread long_sleep shared 4 1 10 64
-./build-bx-scheduler-analysis/bench_lock fiber long_sleep shared 4 1 10 64
-./build-bx-scheduler-analysis/bench_lock thread long_wait shared 4 16 10 4
-./build-bx-scheduler-analysis/bench_lock fiber long_wait shared 4 16 10 4
+./build-bx-scheduler-analysis/bench_lock thread long_sleep 4 1 10 64
+./build-bx-scheduler-analysis/bench_lock fiber long_sleep 4 1 10 64
+./build-bx-scheduler-analysis/bench_lock thread long_wait 4 16 10 4
+./build-bx-scheduler-analysis/bench_lock fiber long_wait 4 16 10 4
 ```
 
 实际耗时还包含计时精度、唤醒、上下文切换和锁交接。框架定时器精度为毫秒，不能把配置的等待时长当作精确的真实持锁时长，也不根据几毫秒的差额就认定某种锁稳定更快。
@@ -101,7 +101,7 @@ bench_lock 锁类型 workload 调度模式 worker数 每客户端访问次数 �
 node test/bronx/scheduler_perf/run_lock.mjs build-bx-scheduler-analysis 3 build-bx-scheduler-analysis/lock-longer-results longer
 ```
 
-这一套每组 1 次热身、3 次正式运行，shared、steal 均使用 4 个 worker，不绑核，共 64 个独立进程。包含两类独立对照：
+这一套每组 1 次热身、3 次正式运行，使用 4 个 worker，不绑核，共 32 个独立进程。
 
 | 场景 | 工作负载 | 指标 |
 |---|---|---|
@@ -117,10 +117,10 @@ long_sleep 调用原生 nanosleep_f，持有者不 yield，两种锁均在同一
 长场景的完成等待和进程超时根据理论串行时长增加，避免把正常完成 8 秒任务误判成超时。basic/long 的默认行为不变；held 可通过 hold_ms 参数调整持锁时长：
 
 ```bash
-./build-bx-scheduler-analysis/bench_lock thread long_sleep shared 4 1 500 16
-./build-bx-scheduler-analysis/bench_lock fiber long_sleep shared 4 1 500 16
-./build-bx-scheduler-analysis/bench_lock thread held shared 4 1 500 4
-./build-bx-scheduler-analysis/bench_lock fiber held shared 4 1 500 4
+./build-bx-scheduler-analysis/bench_lock thread long_sleep 4 1 500 16
+./build-bx-scheduler-analysis/bench_lock fiber long_sleep 4 1 500 16
+./build-bx-scheduler-analysis/bench_lock thread held 4 1 500 4
+./build-bx-scheduler-analysis/bench_lock fiber held 4 1 500 4
 ```
 
 ## 两组业务并行处理独立资源
@@ -142,16 +142,16 @@ node test/bronx/scheduler_perf/run_lock.mjs build-bx-scheduler-analysis 3 build-
 
 输出中 `clients` 表示**每组**客户端数，`operations` 和 `verified` 为两组合计。`first_group_ms`、`second_group_ms` 分别是 A、B 全部完成相对于统一起点的耗时；`second_start_ms` 是 B 第一次成功拿锁、开始处理资源的时间，包含它在调度队列中的等待；`wall_ms` 是所有任务完成的总耗时。`parallel_resources` 记录同时处理的独立资源数量峰值，协程锁测试要求它等于 2；线程锁也可能在后期出现两组重叠，因此不能只比较峰值。
 
-每次运行验证两组所有请求恰好完成一次、计数与校验和正确、任一资源同时最多由一个请求访问、最终两把锁保护的操作都已退出。脚本依次运行两种模式、两种锁和两种持锁时长，每组一次热身、三次正式运行，共 32 个独立进程，其中 24 个参与统计；worker 不绑核。超时根据两组合计的串行持锁时长调整。原始样本、环境和中位数表写到 `lock-mixed-results/`。
+每次运行验证两组所有请求恰好完成一次、计数与校验和正确、任一资源同时最多由一个请求访问、最终两把锁保护的操作都已退出。脚本运行两种锁和两种持锁时长，每组一次热身、三次正式运行，共 16 个独立进程，其中 12 个参与统计。worker 不绑核。超时根据两组合计的串行持锁时长调整。原始样本、环境和中位数表写到 `lock-mixed-results/`。
 
 单独运行：
 
 ```bash
-./build-bx-scheduler-analysis/bench_lock thread mixed shared 4 1 500 8
-./build-bx-scheduler-analysis/bench_lock fiber mixed shared 4 1 500 8
+./build-bx-scheduler-analysis/bench_lock thread mixed 4 1 500 8
+./build-bx-scheduler-analysis/bench_lock fiber mixed 4 1 500 8
 ```
 
-### 本轮 mixed 实测
+### 历史 mixed 实测（移除 shared 模式前）
 
 2026-11-28，Linux aarch64、4 CPU、GCC 13.3.0、RelWithDebInfo；每组 3 次正式运行的中位数：
 

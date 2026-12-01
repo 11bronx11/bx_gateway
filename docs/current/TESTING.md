@@ -25,7 +25,7 @@ cmake --build build-bx-tests --target test_gw_proxy test_ipban_resync --parallel
 | 网关治理与指标 | `test_gw_builtin`、`test_gw_core`、`test_gw_reload_offload`、`test_gw_metrics`、`test_gw_metrics_upstream` | [gateway](../../test/gateway/CMakeLists.txt) |
 | 动态封禁 | `test_ipban_proto`、`test_ipban_guard`、`test_ipban_resync`、`test_ipban_report`、`test_ipban_db`、`test_ipban_persist` | [ipban](../../test/ipban/CMakeLists.txt) |
 
-表中列的是选用入口，具体断言、运行参数与资源影响仍需阅读对应测试。协程和并发改动应根据用例验证两种调度模式及适用的 sanitizer；测试 helper 的 `BRONX_TEST_SCHEDULER` 与产品 YAML 的 `scheduler.mode` 是不同接口。
+表中列的是选用入口，具体断言、运行参数与资源影响见对应测试。调度回归覆盖单 worker FIFO 顺序、多 worker 窃取、绑定任务和关停排空。协程和并发改动应运行相关用例及适用的 sanitizer。
 
 ## 真实进程回归
 

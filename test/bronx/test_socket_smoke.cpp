@@ -13,7 +13,6 @@
 // 也能独立校验 server 端的行为。
 
 #include "tcp_listener.h"
-#include "scheduler_test_mode.h"
 #include "reactor.h"
 #include "net_socket.h"
 #include "endpoint.h"
@@ -191,7 +190,7 @@ int main(){
 
     {
         // 后台 BxIoManager:2 个工作线程,主线程作为客户端(去 use_caller 后主线程本就不参与调度)
-        bronx::BxIoManager io(2, "echo-io", false, bronx_test::schedulerMode());
+        bronx::BxIoManager io(2, "echo-io");
 
         test_sequential(&io);
         test_concurrent(&io);

@@ -97,4 +97,5 @@ add_subdirectory(api_gw)
 # --- 测试（可选，默认不编译）---
 if(BRONX_BUILD_TESTS)
     add_subdirectory(test)
+    add_subdirectory(tls_test)
 endif()

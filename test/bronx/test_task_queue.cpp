@@ -5,7 +5,7 @@ using namespace bronx;
 using namespace lifecycle_test;
 
 static void ordinary_join() {
-    BxIoManager iom(1, "ordinary-join", false, bronx_test::schedulerMode());
+    BxIoManager iom(1, "ordinary-join");
     auto scope = iom.createTaskScope();
     auto queue = scope->createQueue(1, 1);
     await([&] { return iom.getPendingEventCount() == 1; }, "consumer did not park");
@@ -25,7 +25,7 @@ static void ordinary_join() {
 }
 
 static void join_wakeup() {
-    BxIoManager iom(2, "join-wakeup", false, bronx_test::schedulerMode());
+    BxIoManager iom(2, "join-wakeup");
     const auto ids = workers(iom);
     auto scope = iom.createTaskScope();
     auto queue = scope->createQueue(1, 1);
@@ -53,7 +53,7 @@ static void join_wakeup() {
 }
 
 static void self_join() {
-    BxIoManager iom(2, "self-join", false, bronx_test::schedulerMode());
+    BxIoManager iom(2, "self-join");
     const auto ids = workers(iom);
     auto scope = iom.createTaskScope();
     auto other = scope->createQueue(1, 1);
@@ -73,7 +73,7 @@ static void self_join() {
 }
 
 static void multiple_joiners() {
-    BxIoManager iom(2, "many-joins", false, bronx_test::schedulerMode());
+    BxIoManager iom(2, "many-joins");
     const auto ids = workers(iom);
     auto scope = iom.createTaskScope();
     auto queue = scope->createQueue(4, 2);
@@ -107,7 +107,7 @@ static void multiple_joiners() {
 }
 
 static void thread_submit() {
-    BxIoManager iom(4, "thread-submit", false, bronx_test::schedulerMode());
+    BxIoManager iom(4, "thread-submit");
     auto scope = iom.createTaskScope();
     auto queue = scope->createQueue(8, 4);
     constexpr int total = 4000;
@@ -133,7 +133,7 @@ static void observe_join(int fd, detail::FiberWaitStage stage) {
 }
 
 static void cancel_join() {
-    BxIoManager iom(1, "cancel-join", false, bronx_test::schedulerMode());
+    BxIoManager iom(1, "cancel-join");
     auto scope = iom.createTaskScope();
     auto queue = scope->createQueue(1, 1);
     await([&] { return iom.getPendingEventCount() == 1; }, "consumer not parked");

@@ -40,12 +40,12 @@ WAF/限流产生风险 → `Reporter` 经 submit UDS 举报 → Hub 的 `Daemon/
 
 - 当前使用 `BxCtx` 和 AArch64/x86_64 的 fcontext 风格汇编，见 [ctx.h](../../src/bronx/core/include/ctx.h) 与 [构建选择](../../src/bronx/CMakeLists.txt)。
 - 每个 Fiber 使用独立栈；`fiber.stack_size` 默认最大可用范围为 1 MiB，实际值受配置影响。旧共享栈方案属于历史设想。
-- 调度器已有 `SharedFifo`、`WorkStealing` 两种实现。框架配置 `scheduler.mode` 接受 `shared`、`work_stealing`，默认 `shared`，创建实例时读取；见 [exec.cpp](../../src/bronx/core/src/exec.cpp)。
+- 调度器统一使用 work stealing。多 worker 下，外部投递进入注入队列，worker 内的非绑定任务进入本地队列，空闲 worker 可以窃取。单 worker 按 FIFO 调度。旧 YAML 中的 `scheduler.mode` 按未知配置键忽略。[exec.cpp](../../src/bronx/core/src/exec.cpp)
 - 历史 `example/`、`src/http/`、`src/chatroom/`、`bin/conf/` 和旧类名/文件名不能作为当前入口。
 - 旧压测、对比排名、覆盖数量和 sanitizer 结果只属于各自历史执行记录。
 
 ## 继续开发
 
-先按[开发说明](DEVELOPMENT.md)建立新构建目录，再按[测试入口](TESTING.md)为将要修改的模块建立本次结果。记录构建类型、调度模式、命令和失败日志；后续跨架构、sanitizer 或部署验证按实际改动决定。
+先按[开发说明](DEVELOPMENT.md)建立新构建目录，再按[测试入口](TESTING.md)为将要修改的模块建立本次结果。记录构建类型、命令和失败日志，后续跨架构、sanitizer 或部署验证按实际改动决定。
 
 本轮没有更改 C++、CMake、运行 YAML、数据库或 Demo 状态，也没有运行产品或测试。文档搬迁仅同步了覆盖统计脚本的一处文档读取路径。

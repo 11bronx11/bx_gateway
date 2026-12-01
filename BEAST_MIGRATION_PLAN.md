@@ -1,8 +1,6 @@
-# HTTP 协议层替换计划：Boost.Beast
+# Bronx HTTP/1.1 子系统升级计划
 
-日期：2026-11-27。
-状态：当前开发计划，尚未实施。本文基于当前源码与 CMake 核查，不沿用历史压测结论。
-编写时源码基线：`d7b470e`，开始核查时 Git 工作区干净。
+更新于 2026-12-01。源码以 `beta` 分支 `21a248b` 和本次核对的工作树为基线。Beast 迁移处于设计阶段，SSE 的明文实现和后续集成见第 12 节。[TLS 子系统升级计划](<Bronx TLS 子系统升级计划（2026-12-01）.md>) · [TLS 子系统详细设计](<Bronx TLS 子系统详细设计（2026-12-01）.md>)
 
 ## 1. 目标与已经确定的方向
 
@@ -22,7 +20,17 @@
 - 保留现有 `GwRequest`、`GwResponse`、`ReqCtx`、中间件顺序、路由与上游治理职责。
 - 保持现有项目代码风格，具体约束见第 11 节，作为验收项。
 
-本轮不实现 TLS、HTTP/2、HTTP/3、gzip 解压/压缩、WebSocket 帧协议或新 CONNECT 隧道，也不安排容量、性能排名或历史压测复跑。第 10 节只记录未来 TLS 接缝。
+首版交付 HTTP/1.0 兼容、HTTP/1.1、流式代理和 WebSocket 的 HTTP Upgrade。SSE 属于 HTTP 流式交付，gzip 保持端到端内容编码。HTTP/2、HTTP/3、压缩转换、WebSocket 帧处理和 CONNECT 各自独立立项。
+
+### 网关子系统的职责
+
+| 子系统 | 与 HTTP 的交接 |
+| --- | --- |
+| TLS | 入站在握手成功后交付明文 Stream，上游建连、重连和探活走同一 TLS 身份策略。HTTP 只交付明文和消息状态。 |
+| 连接复用与超时 | 连接驱动管理准入、deadline、取消、drain，由 HTTP 提供精确定界、缓冲归属、提交及升级状态。上游池管理连接租约。 |
+| 流量治理 | 按 HAProxy stick table 的思路，在网关实例维护有界内存表，用于 TCP peer 连接计数、新建连接和 TLS 握手速率、HTTP 请求限速及封禁。预握手按 TCP peer，HTTP 请求可沿可信代理策略确定 client。治理以 TCP 接入、握手准入、请求头完成为接点，分别计数和释放。表的限额、过期、淘汰与原 ipban 的退役独立设计。 |
+| 服务治理 | 路由、负载均衡、健康检查、熔断、并发租约和重试归现有上游路径。解析结果和传输错误分别交给服务治理决策。 |
+| 观测与控制配置 | 网关汇总有限分类的错误和阶段耗时。配置由现有快照发布，连接、请求和上游租约按第 10 节持有相应代次。 |
 
 ## 2. 当前实现与实际替换范围
 
@@ -135,7 +143,7 @@ HttpRespParser：Beast 响应 parser
 - body 结束必须显式通知，chunked 终止块只生成一次。空 body 块不能被误当作结束信号。
 - CL 模式核对实际 body 总量，避免上层少给/多给数据仍报告发送成功。
 
-特别注意：当前 `sendBodyChunk()` 只调用 sendAll，调用方在 upstream.cpp 先调用 BodyEncoder。最终改为它接受解码后的 body，由连接持有的 writer 编码；同一批修改中移除调用方的 encodeChunk/encodeEnd，并增加显式流式结束调用。上下游两个方向一起核对，禁止重复 chunked 编码或重复收尾。
+当前下游代理与本地 SSE 共用 `sendStreamChunk()` 和 `finishStream()`，由连接内部的 BodyEncoder 选分帧，`sendBodyChunk()` 仍是原始线上字节的兼容入口。切换 Beast 时，以同一个 writer 贯通响应头、数据和结束，再替换上游请求方向的 encodeChunk/encodeEnd。上下游分别核对线上字节和唯一的结束帧。
 
 `dumpHead()` 可以保留为只生成头部的兼容方法，但内部使用 Beast 的头部序列化；生产流式消息必须从头到尾使用同一 writer。不能 dump 完头后又建立完整 serializer，导致第二次发送消息头。纯头输出需要明确停在头部，不生成空 body 的终止块。
 
@@ -147,7 +155,7 @@ HttpRespParser：Beast 响应 parser
 | A02 | 现有 isFinished 表示头完成 | 保留语义，新增消息完成查询；有 body 的头完成不得被当作整个消息结束 |
 | A03 | execute 注释声称半包安全，现有实现按完整头块使用 | 重写准确契约；增量调用始终保留未消费尾部，不把上一批所有字节重复投喂 |
 | A04 | 上游头后可能已有 body 或下一段临时响应 | 只 consume parser 返回的量，不 consume 整个 InBuf；每条临时响应使用独立 parser |
-| A05 | 现有输出在调用方编码，sendBodyChunk 原样发送 | writer 接收原始 body；一次替换调用链，覆盖双重 chunk、遗漏终止块和长度错误 |
+| A05 | 上游请求在转发循环编码，下游响应与本地 SSE 由连接流式入口编码 | writer 接收解码后的 body，覆盖重复分帧、遗漏结束帧和长度错误 |
 | A06 | BodyReader 默认请求上限 16 MiB，而 Beast 默认请求/响应上限不同 | 显式传现有请求上限；上游响应按当前允许流式大响应的行为显式设置限制，第一版不套用默认 8 MiB |
 | A07 | 原始头部同时保存在 map/list，重复 Set-Cookie 依赖 list | 从 Beast 按顺序逐项 addHeader，输出优先 HeaderList；避免 setHeader 覆盖重复字段 |
 | A08 | XFF 特殊合并、Vary token 合并属于现有业务行为 | 保留各自规则；不同头不能统一逗号合并，尤其 Set-Cookie |
@@ -160,7 +168,7 @@ HttpRespParser：Beast 响应 parser
 | A15 | 默认 Beast 可接受部分旧式语法，且版本间有安全行为变化 | 固定版本，加第 5 节的严格入口策略；不为通过旧测试打开宽松兼容路径 |
 | A16 | 网关 admin 用旧 wrapper，Hub HTTP 只匹配首行并手拼响应 | 两处均纳入替换；不因业务口切换就宣布所有产品 HTTP 已切换 |
 | A17 | fuzz Makefile 和 CMake 显式依赖 gw_parser 生成文件 | 两条构建路径同步修改；独立 fuzz 只链接纯协议文件，不拉入 socket/hook |
-| A18 | 旧头注释称 sendBodyChunk 自行编码，实际并非如此 | 修改时以代码为准，同步纠正文档、声明和所有调用点，不传播旧注释 |
+| A18 | sendBodyChunk 保留原始字节语义，sendStreamChunk 接收解码后的 body | 核对旧调用点与测试，明确各入口的数据表示和生命周期 |
 | A19 | keep-alive/drain、metrics 和响应提交状态分布在连接与 middleware | 消息/发送状态映射回 RespState、ReqCut、UpRet；不重复响应、重复计数或带错状态复用 |
 | A20 | 现有 deadline、socket timeout 与注释中的“读完超时”不完全是同一概念 | 保留既有 per-I/O timeout 和上游 total deadline 的实际合同，不能把迁移写成已实现绝对头/body deadline |
 | A21 | 1.92 的头和 trailer 字段解析共用剩余 header_limit，且解析后修改该值不符合 API 契约 | 开始前设合计内部预算；原始头块独立限制，trailer 独立计数，不能到头完成后重新设 header_limit |
@@ -238,7 +246,7 @@ WS 保留 Sec-WebSocket-Accept、Connection/Upgrade 校验、子协议与扩展�
 
 ## 7. Boost 依赖与构建适配
 
-当前项目在 config.h 已使用 `boost/lexical_cast.hpp`，却没有显式统一 Boost 版本。本机独立样例使用的系统 Boost 为 1.83，不能直接当作 1.92 接入验证。
+当前项目在 config.h 已使用 `boost/lexical_cast.hpp`，顶层 CMake 尚未显式统一 Boost 版本。本机独立样例使用的系统 Boost 为 1.83，不能直接当作 1.92 接入验证。
 
 实施顺序：
 
@@ -254,14 +262,14 @@ WS 保留 Sec-WebSocket-Accept、Connection/Upgrade 校验、子协议与扩展�
 
 ## 8. 分阶段实施清单
 
-目前只有“源码核查与本计划”完成；以下实现项均未开始。阶段提交保持可构建，阶段内临时保留的旧输出分支必须在最终验收前移除。
+下表跟踪 Beast 迁移。SSE 已在当前明文路径落地，P2/P3 将同一条流式发送入口切到 Beast，P4 复跑集成。每个阶段保持可构建，切换完成后清理旧的协议实现。
 
 | 阶段 | 工作 | 阶段退出条件 |
 | --- | --- | --- |
 | P0 | 固定 Boost 依赖，记录普通构建与已有定向回归基线；冻结第 5 节行为差异 | 版本、头文件来源、源码状态、命令和失败基线可追溯 |
 | P1 | 在现有 http_parse 包装里接入请求/响应 Beast parser，贯通消息状态和限制 | 纯内存分片、消息边界、错误映射通过；旧头/body 分离问题已有落地接口 |
 | P2 | BodyReader 改为驱动原 parser；连接和上游响应持有正确生命周期 | body 流式、截断、drain、HEAD、临时响应、连续消息通过；不保留手写解码分支 |
-| P3 | 实现 HttpWriter，替换请求/响应头与双向 body 输出 | header/body/finish 一个 writer；短写、空响应、HTTP/1.0、重复头与背压通过 |
+| P3 | 实现 HttpWriter，替换请求/响应头与双向 body 输出，贯通本地和代理 SSE | header/body/finish 共用一个 writer，覆盖短写、空响应、HTTP/1.0、重复头与背压 |
 | P4 | 适配 WS 握手、网关 admin、Hub HTTP；核对连接池、重试、trace 和提交状态 | 所有产品 HTTP 入口已覆盖；预读字节不丢、不重放；错误连接不入池 |
 | P5 | 更新独立 fuzz、CMake，去除旧 parser/BodyEncoder 协议实现及错误注释 | 全新构建不依赖 Ragel/Mongrel 文件；原 harness 假设已移除 |
 | P6 | 普通 Debug/优化构建、聚焦 sanitizer 与隔离进程回归；更新当前开发说明 | 按第 9 节记录实际结果和未验证项，不使用历史压测作为证据 |
@@ -270,7 +278,7 @@ WS 保留 Sec-WebSocket-Accept、Connection/Upgrade 校验、子协议与扩展�
 
 ## 9. 验证与验收
 
-本节是未来实施要求，本轮写计划没有执行这些构建或测试。
+本节是 Beast 迁移的实施验收。当前 SSE 的实际验证单列在第 12 节。
 
 ### 9.1 纯内存与真实连接用例
 
@@ -284,7 +292,7 @@ WS 保留 Sec-WebSocket-Accept、Connection/Upgrade 校验、子协议与扩展�
 | HTTP 语义 | HEAD/204/304、临时响应上限、Expect 成功与拒绝、提前鉴权拒绝、gzip 内容字节和头保持一致 |
 | 代理安全 | 重复 Set-Cookie、Vary/XFF、Connection 指定逐跳头、配置头注入、坏上游响应映射与不入池 |
 | WS | 合法/非法 101、Accept 校验、客户端/上游头后首帧预读、双向半关闭、停止回收，不改成帧终结器 |
-| 生命周期 | 连续 keep-alive、未读 body drain、socket 取消、上游重连/允许重试、响应已提交后的失败；SharedFifo/WorkStealing 下的定向集成 |
+| 生命周期 | 连续 keep-alive、未读 body drain、socket 取消、上游重连/允许重试、响应已提交后的失败；work stealing 下的定向集成 |
 | 控制入口 | 网关 healthz/routes/stats/metrics/reload/trace 和 Hub healthz/metrics 的正常、畸形、超限与停止路径 |
 
 优先扩展现有 `test_gw_parser`、`test_gw_body`、`test_gw_boundary`、`test_gw_connection`、`test_gw_proxy` 等 target，不为简单包装创建大量镜像测试。新增确有需要的测试按当前目录和 CMake 清单组织，断言在 NDEBUG 下仍有效。
@@ -339,13 +347,14 @@ cmake --build build-bx-tsan --target test_gw_connection test_gw_proxy --parallel
 - [ ] 第 11 节风格检查通过，未引入无关重命名、格式化或目录重组。
 - [ ] 交接清楚列出改动、实际执行结果、未跑项、依赖版本与剩余风险；没有以构建替代部署验证。
 
-## 10. 后续 TLS 接缝
+## 10. TLS、连接复用和性能
 
-本轮建立 HTTP 纯内存边界。当前 BodyReader、SendAll、WS 双泵和连接池仍直接使用 BxSocket，不把它们写成已经支持 TLS 的通用 Stream。
-
-后续单独接 OpenSSL 内存 BIO/BIO pair，协议层不绑定 fd；在现有 Stream/BxSocketStream 上组织 TlsStream。HTTP 侧消费明文，TLS 侧负责明文/密文转换，外部 Bronx 驱动网络和等待。
-
-TLS 任务必须另行适配：WS 双泵对同一 SSL 对象的串行驱动、上游池保存 TLS 状态而非只有 fd、SNI/主机名校验/ALPN、close_notify 与截断、SSL_get_error 同线程紧随调用，以及握手/关闭的超时和背压。本轮不为预留接口大改 net/core，也不提前协商尚未实现的 h2。
+- 明文先沿现有连接 Fiber 验证 HTTP 接口。TLS 的通用引擎和 Stream 可以并行开发。接入时，入站 `GatewayServer::onConnection` 握手成功后才创建 HTTP 连接。代理请求、响应、错误、`100 Continue` 和 Upgrade 统一沿现有 Stream 写路径交付明文。原始 socket 保留地址、连接跟踪和取消职责。[TLS 子系统详细设计](<Bronx TLS 子系统详细设计（2026-12-01）.md>)
+- HTTPS endpoint 的 ALPN 支持 `http/1.1`。对端无 ALPN 时依 TLS 配置进入 HTTP/1.1。TLS 连接固定自己的配置代次，请求取得当时的业务快照。上游连接池保存完整 Stream，并以验证身份和配置代次隔离。HTTP 归还前确认完整消费和写出、无预读残留和失败。TLS 路径还须确认应用明文和待写密文的状态，处理会话票据等控制记录。升级时连同两侧 Stream 和各自的预读明文移交现有隧道。[TLS 子系统升级计划](<Bronx TLS 子系统升级计划（2026-12-01）.md>)
+- HTTP 只接受传输层报告的正常 EOF。TLS 正常关闭由 `close_notify` 确认，裸 TCP FIN 按传输截断处理。握手、普通写入和关闭使用 TLS 定义的操作期限。HTTP 保留建流截止与长流空闲的区分，连接驱动负责实际等待及取消。SSE 在 TLS 接入时由 Stream 的关闭与错误通知唤醒，驱动仍负责 SSL 状态。
+- 热路径先消耗现有连续 `InBuf`，同一连接复用已有容量。移动消费游标，必要时才压缩或扩容。常规头阶段使用增量解析和已扫描位置，严格策略需要的原始头数据独立有界，避免每次分片都扫描或复制完整头。保留第 3.1 节的完整头块适配作为初次接入步骤，等价测试通过后再去掉重复扫描和复制。
+- 流式数据按有限块传递。只有下游已消费当前块才继续上游读入。Beast visitor 的缓冲区生命周期确认之前使用有界自有暂存，优先复用已有容量。保留小响应合并写的机会。普通代理单 Fiber 驱动，流和传输状态随连接或租约保活，worker 本地资源用于可丢弃的优化。
+- 记录优化构建的对照数据。最少覆盖短响应 keep-alive、长 body 和 SSE 慢下游，观察请求吞吐、CPU、首段延迟、每连接峰值缓冲、每请求分配和读写次数。落实内存界限和背压，再根据数据决定是否引入自定义 allocator、scatter/gather 或分片池。
 
 ## 11. 代码风格与组织要求（必须遵守）
 
@@ -365,9 +374,28 @@ TLS 任务必须另行适配：WS 双泵对同一 SSL 对象的串行驱动、�
 
 代码审查必须检查 diff 是否含无关命名、函数拆分、目录搬迁、include 整理或内核改造。风格不一致不能以“第三方示例就是这样”作为理由。
 
-## 12. 证据边界与参考
+## 12. SSE
 
-本计划完成的是当前源码调用链、协议接缝、依赖/测试路径核查。当前项目尚未接入 Beast，没有执行本计划中的产品构建、回归、sanitizer、fuzz 或部署。
+SSE 透明代理沿当前按块读取和写出的 HTTP 路径，识别带 body 的 `200` 响应及去掉参数后的完整媒体类型 `text/event-stream`。网关保留 Last-Event-ID、内容编码和缓存头的端到端语义。事件和 UTF-8 字符允许跨传输块。代理逐块透传，心跳、重连和按 ID 重放由对应端负责。HTTP/1.0 的未知长度响应走关闭定界。[代理实现](src/gateway/upstream.cpp)
+
+| 能力 | 明文实现与合同 |
+| --- | --- |
+| 建流与期限 | 上游建连、请求转发和响应头保留现有建流流程。识别 SSE 后，路由的 `sse.read_idle_ms` 可覆盖上游读空闲预算，`sse.write_ms` 可设置每次有界写的预算，两项为 0 时继承现有行为。`sse.max_ms` 为额外流寿命，默认 0。`sse.no_buffer: true` 补 `X-Accel-Buffering: no`，默认保留上游头。 |
+| 本地发送 | handler 调用 `sendSse`，生产者仅持 `SseQueue`。事件支持 UTF-8、data 多行、event、id 和 retry。空 data 与缺失 data、空 id 与缺失 id 分开。队列默认单事件 64 KiB，排队 256 KiB，最多 256 项，可由构造参数调整字节预算。满时返回 FULL 或按期限等待。默认 15 秒心跳，0 关闭，发送和 finish 由同一 Fiber 推进。 |
+| 取消与关闭 | 明文通过 reactor 新增的挂断事件槽监听完整挂断和错误。合法 TCP 写半关闭、排队的后续请求字节保留。RST、停机、寿命到期唤醒上游读取或本地发送队列。提交后的失败结束连接，正常完成才写 HTTP 终止帧。 |
+| 观测 | 上游首部打点与 `UpRet` 继续独立记账。SSE 记录建流数、活跃、首部与首段 body 耗时、持续时间和固定分类的结束原因。首段 body 可能是事件的一部分。长流占用连接及上游并发租约，重载后自然收尾。 |
+
+本地响应默认输出 `text/event-stream; charset=utf-8`、`Cache-Control: no-cache, no-transform`、`X-Accel-Buffering: no`。编码器只生成事件文本，HTTP 发送入口选分帧。业务 producer 自行决定事件内容和结束信号，Beast 迁移后用同一 HTTP writer，TLS 接入后走同一明文 Stream。[SSE 接口](src/gateway/include/sse.h) · [SSE 实现](src/gateway/sse.cpp)
+
+明文回归验证本地编码、队列、心跳、分片首段交付、慢端写超时、半关闭、RST、读空闲、寿命到期及停机时释放上游。[定向回归](test/gateway/test_gw_sse.cpp)
+
+2026-12-01 的 Debug 构建直接运行 `test_gw_sse`（88 项）、`test_gw_proxy`、`test_gw_body`、`test_gw_boundary`、`test_gw_metrics`、`test_gw_reload_offload`、`test_iomanager_cancel` 与隔离真实进程 `test_api_gw_chain`（58 项），全部通过。独立 ASan/UBSan 构建运行 `test_gw_sse`、`test_gw_body` 和 `test_iomanager_cancel`，全部通过。
+
+Beast 迁移时按同一断言复跑 HTTP 分片和结束状态。TLS 接入后增加入站、上游和双端 HTTPS，验证长流取消、重载快照和慢端背压。外层代理禁缓冲及浏览器行为按部署单独验证。
+
+## 13. 证据边界与参考
+
+Beast 的调用链、协议接缝和依赖路径已核对。Boost 1.92 依赖锁定、产品切换和 Beast 测试仍属实施阶段。
 
 本会话此前在 `/tmp` 的独立样例验证了缓冲区解析/序列化、自定义 allocator 与内存 BIO 的可行性，使用系统 Boost 1.83、OpenSSL 3.0.13；它们不证明 Boost 1.92 与 Bronx 集成通过。上游 1.92 源码核查也不替代运行验证。
 

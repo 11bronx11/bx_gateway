@@ -133,6 +133,13 @@ GatewayMetrics::Snapshot GatewayMetrics::snapshot() const {
     s.wsClose = wsCloseCount.load();
     s.wsActive = wsActive.load();
     s.wsDurationMs = s.wsClose ? (double)wsDurationSum.load() / s.wsClose : 0.0;
+    s.sseOpened = sseOpened.load();
+    s.sseActive = sseActive.load();
+    s.sseHeadMs = sseHeadMs.load();
+    s.sseFirstCount = sseFirstCount.load();
+    s.sseFirstMs = sseFirstMs.load();
+    s.sseDurationMs = sseDurationMs.load();
+    for(size_t i = 0; i < s.sseEnded.size(); ++i) s.sseEnded[i] = sseEnded[i].load();
 
     uint64_t cnt = latCount.load();
     s.latCount = cnt;

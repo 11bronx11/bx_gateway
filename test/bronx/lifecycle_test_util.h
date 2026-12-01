@@ -1,6 +1,5 @@
 #pragma once
 
-#include "scheduler_test_mode.h"
 #include "stack_test_util.h"
 #include "test_util.h"
 #include "reactor.h"

@@ -85,10 +85,16 @@ static bool waitForExit(Child& child, int timeoutMs = 8000) {
         pid_t got = ::waitpid(child.pid, &status, WNOHANG);
         if(got == child.pid) {
             drainOutput(child, 0);
+            child.pid = -1;
             return WIFEXITED(status) && WEXITSTATUS(status) == 0;
         }
         if(got < 0 && errno != EINTR) return false;
-        if(!drainOutput(child, remainingMs(end))) return false;
+        if(child.output < 0) {
+            // The output pipe can close before waitpid reports the exit.
+            ::poll(nullptr, 0, 1);
+        } else if(!drainOutput(child, remainingMs(end))) {
+            return false;
+        }
     }
     return false;
 }
@@ -96,14 +102,14 @@ static bool waitForExit(Child& child, int timeoutMs = 8000) {
 static bool stop(Child& child) {
     if(child.pid <= 0) return false;
     if(::kill(child.pid, SIGTERM) != 0) return false;
-    if(waitForExit(child)) {
+    if(waitForExit(child)) return true;
+    if(child.pid > 0) {
+        ::kill(child.pid, SIGKILL);
+        int status = 0;
+        while(::waitpid(child.pid, &status, 0) < 0 && errno == EINTR) {}
         child.pid = -1;
-        return true;
     }
-    ::kill(child.pid, SIGKILL);
-    int status = 0;
-    (void)::waitpid(child.pid, &status, 0);
-    child.pid = -1;
+    drainOutput(child, 0);
     return false;
 }
 

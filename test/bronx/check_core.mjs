@@ -32,11 +32,10 @@ const output = join(build, 'core-validation', new Date().toISOString().replaceAl
 mkdirSync(output, { recursive: true });
 const results = [];
 
-function run(test, mode, iteration, args = [], expected = null) {
+function run(test, iteration, args = [], expected = null) {
   const uar = test === 'test_fiber' || test === 'test_fiber_migration' ? '0' : '1';
   const env = {
     ...process.env,
-    BRONX_TEST_SCHEDULER: mode,
     ASAN_OPTIONS: `detect_leaks=1:detect_stack_use_after_return=${uar}:halt_on_error=1`,
     UBSAN_OPTIONS: 'halt_on_error=1:print_stacktrace=1',
     TSAN_OPTIONS: 'halt_on_error=1:exitcode=66',
@@ -46,7 +45,7 @@ function run(test, mode, iteration, args = [], expected = null) {
   const result = spawnSync('timeout', ['--kill-after=5', '45', join(build, 'test/bronx', test), ...args],
     { env, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
   const log = (result.stdout || '') + (result.stderr || '');
-  const name = [test, mode, iteration, ...args].join('-');
+  const name = [test, iteration, ...args].join('-');
   writeFileSync(join(output, `${name}.log`), log);
   const reported = /WARNING: ThreadSanitizer|ERROR: (AddressSanitizer|LeakSanitizer)|runtime error:/.test(log);
   const ok = expected
@@ -65,17 +64,15 @@ function run(test, mode, iteration, args = [], expected = null) {
 }
 
 for (let iteration = 1; iteration <= repeats; ++iteration) {
-  for (const mode of ['shared', 'steal']) {
-    for (const test of tests) run(test, mode, iteration);
-  }
+  for (const test of tests) run(test, iteration);
 }
 if (tests.includes('test_fiber_sanitizer') && sanitizer.includes('address')) {
-  run('test_fiber_sanitizer', 'steal', 1, ['asan-overflow'], /ERROR: AddressSanitizer: stack-buffer-overflow/);
-  run('test_fiber_sanitizer', 'steal', 1, ['asan-uar'], /ERROR: AddressSanitizer: stack-use-after-return/);
-  run('test_fiber_sanitizer', 'steal', 1, ['asan-io-overflow'], /ERROR: AddressSanitizer: stack-buffer-overflow/);
+  run('test_fiber_sanitizer', 1, ['asan-overflow'], /ERROR: AddressSanitizer: stack-buffer-overflow/);
+  run('test_fiber_sanitizer', 1, ['asan-uar'], /ERROR: AddressSanitizer: stack-use-after-return/);
+  run('test_fiber_sanitizer', 1, ['asan-io-overflow'], /ERROR: AddressSanitizer: stack-buffer-overflow/);
 }
 if (tests.includes('test_fiber_sanitizer') && sanitizer.includes('thread')) {
-  run('test_fiber_sanitizer', 'steal', 1, ['tsan-race'],
+  run('test_fiber_sanitizer', 1, ['tsan-race'],
     /SUMMARY: ThreadSanitizer: data race .*test_fiber_sanitizer\.cpp/);
 }
 console.log(`${results.length} checks passed. Logs: ${output}`);

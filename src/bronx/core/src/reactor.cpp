@@ -24,8 +24,8 @@ static void ClearFdOwnerIfIdle(int fd, BxIoManager::Event events){
     }
 }
 
-BxIoManager::BxIoManager(size_t thread, const std::string& name, bool bindWorkers, Mode mode)
-    :BxScheduler(thread, name, mode){
+BxIoManager::BxIoManager(size_t thread, const std::string& name, bool bindWorkers)
+    :BxScheduler(thread, name){
     epfd_ = epoll_create1(EPOLL_CLOEXEC);
     BRONX_ASSERT(epfd_ >= 0);
 
@@ -85,12 +85,14 @@ void BxIoManager::growSlots(size_t size){
     }
 }
 
-int BxIoManager::armEvent(int fd, Event event, std::function<void()> cb){
+int BxIoManager::armEvent(int fd, Event event, std::function<void()> cb,
+                          const std::shared_ptr<BxFdCtx>& expected){
     if(fd < 0){
         SetFiberErrno(EBADF);
         return -1;
     }
-    if ((event != EV_IN && event != EV_OUT) ||
+    if ((event != EV_IN && event != EV_OUT && event != EV_HUP) ||
+        (event == EV_HUP && !cb) ||
         (!cb && (Current() != this || BxFiber::CurrentId() == 0))) {
         SetFiberErrno(EINVAL);
         return -1;
@@ -103,9 +105,9 @@ int BxIoManager::armEvent(int fd, Event event, std::function<void()> cb){
         BxIoManager* iom;
         ~WorkGuard() { iom->endWork(); }
     } work{this};
-    auto owner = FdMgr::GetInstance()->get(fd, true);
+    auto owner = expected ? expected : FdMgr::GetInstance()->get(fd, true);
     std::unique_lock ownerLock(owner->eventMutex());
-    if (owner->isClose()) {
+    if (owner->isClose() || (expected && FdMgr::GetInstance()->get(fd) != owner)) {
         SetFiberErrno(EBADF);
         return -1;
     }
@@ -177,7 +179,7 @@ int BxIoManager::armEvent(int fd, Event event, std::function<void()> cb){
 
 // 删事件,不触发回调
 bool BxIoManager::dropEvent(int fd, Event event){
-    if(fd < 0 || (event != EV_IN && event != EV_OUT)){
+    if(fd < 0 || (event != EV_IN && event != EV_OUT && event != EV_HUP)){
         return false;
     }
     RWMutexType::ReadLock lockR(mutex_);
@@ -305,6 +307,10 @@ bool BxIoManager::abortAll(int fd){
         fd_ctx->fireEvent(EV_OUT);
         --pendingEventCount_;
     }
+    if(fd_ctx->events & EV_HUP){
+        fd_ctx->fireEvent(EV_HUP);
+        --pendingEventCount_;
+    }
 
     BRONX_ASSERT(fd_ctx->events == 0);
     ClearFdOwnerIfIdle(fd, fd_ctx->events);
@@ -323,6 +329,8 @@ BxIoManager::FdContext::EventContext& BxIoManager::FdContext::slotOf(Event event
         return readCtx;
     case BxIoManager::EV_OUT:
         return writeCtx;
+    case BxIoManager::EV_HUP:
+        return hupCtx;
     default:
         BRONX_ASSERT2(false, "slotOf");
     }
@@ -399,11 +407,12 @@ void BxIoManager::idle(){
             // 常规 IO:data.ptr 就是当初存的 FdContext
             FdContext* fd_ctx = (FdContext*)event.data.ptr;
             FdContext::MutexType::Lock lock(fd_ctx->mutex);
+            int real_event = EV_NONE;
             // 出错/挂断当成可读可写处理,好让挂着的协程醒来收到错误
             if(event.events & (EPOLLERR | EPOLLHUP)){
                 event.events |= (EPOLLIN | EPOLLOUT) & fd_ctx->events;
+                real_event |= EV_HUP;
             }
-            int real_event = EV_NONE;
             if(event.events & EPOLLIN){
                 real_event |= EV_IN;
             }
@@ -435,6 +444,10 @@ void BxIoManager::idle(){
             }
             if(real_event & EV_OUT){
                 fd_ctx->fireEvent(EV_OUT);
+                --pendingEventCount_;
+            }
+            if(real_event & EV_HUP){
+                fd_ctx->fireEvent(EV_HUP);
                 --pendingEventCount_;
             }
             ClearFdOwnerIfIdle(fd_ctx->fd, fd_ctx->events);

@@ -1,10 +1,7 @@
 #include "exec.h"
-#include "config.h"
 #include "macro.h"
-#include "log.h"
 #include "io_hook.h"
 #include "util.h"
-#include <algorithm>
 #include <cerrno>
 #include <cstdlib>
 #include <poll.h>
@@ -16,30 +13,6 @@
 
 namespace bronx {
 
-template<>
-class LexicalCast<std::string, BxScheduler::Mode> {
-public:
-    BxScheduler::Mode operator()(const std::string& value) const {
-        if (value == "shared") return BxScheduler::Mode::SharedFifo;
-        if (value == "work_stealing") return BxScheduler::Mode::WorkStealing;
-        throw std::invalid_argument("scheduler.mode must be shared or work_stealing");
-    }
-};
-
-template<>
-class LexicalCast<BxScheduler::Mode, std::string> {
-public:
-    std::string operator()(BxScheduler::Mode mode) const {
-        return mode == BxScheduler::Mode::WorkStealing ? "work_stealing" : "shared";
-    }
-};
-
-static const auto g_scheduler_mode = BxConfig::Lookup<BxScheduler::Mode>(
-    "scheduler.mode", BxScheduler::Mode::SharedFifo,
-    "shared or work_stealing; read when a scheduler is constructed");
-
-BxScheduler::Mode BxScheduler::DefaultMode() { return g_scheduler_mode->getValue(); }
-
 static thread_local BxScheduler* t_scheduler = nullptr;
 static thread_local BxFiber* t_scheduler_fiber = nullptr;
 static thread_local size_t t_worker = 0;
@@ -50,8 +23,8 @@ BxScheduler::Worker::Worker() {
 }
 BxScheduler::Worker::~Worker() { close(wakeFd); }
 
-BxScheduler::BxScheduler(size_t threads, const std::string& name, Mode mode)
-    : name_(name), threadCount_(threads), mode_(mode) {
+BxScheduler::BxScheduler(size_t threads, const std::string& name)
+    : name_(name), threadCount_(threads) {
     if (!threads) throw std::invalid_argument("scheduler needs at least one worker");
     BxThread::SetName(name_);
     for (size_t i = 0; i < threads; ++i) {
@@ -69,11 +42,11 @@ BxFiber* BxScheduler::RootFiber() { return t_scheduler_fiber; }
     if (thread != -1) {
         for (size_t i = 0; i < threadCount_; ++i) {
             if (workers_[i]->thread.load() == thread)
-                return mode_ == Mode::SharedFifo || threadCount_ == 1 ? threadCount_ : i;
+                return threadCount_ == 1 ? threadCount_ : i;
         }
         return threadCount_ + 1;
     }
-    if (mode_ == Mode::WorkStealing && threadCount_ > 1 && Current() == this)
+    if (threadCount_ > 1 && Current() == this)
         return t_worker;
     return threadCount_;
 }
@@ -119,7 +92,7 @@ bool BxScheduler::stopped() {
     if (!stopping_) return false;
     // Lock order is injection -> workers. Dequeue and Reactor handoff publish
     // active work under these same locks before removing pending work.
-    MutexType::Lock shared(injection_.mutex);
+    MutexType::Lock injection(injection_.mutex);
     std::vector<std::unique_lock<MutexType>> locks;
     locks.reserve(threadCount_);
     for (auto& worker : workers_) locks.emplace_back(worker->queue.mutex);
@@ -243,7 +216,7 @@ bool BxScheduler::takeInjected(size_t index, ScheduleTask& task) {
     {
         MutexType::Lock lock(injection_.mutex);
         found = takeLocked(injection_, worker.thread, false, task);
-        if (found && mode_ == Mode::WorkStealing && threadCount_ > 1) {
+        if (found && threadCount_ > 1) {
             MutexType::Lock local(worker.queue.mutex);
             // Bound both lock hold time and external work held by one owner.
             while (transferred < 15 && !injection_.tasks.empty()) {
@@ -259,7 +232,7 @@ bool BxScheduler::takeInjected(size_t index, ScheduleTask& task) {
 }
 
 bool BxScheduler::findTask(size_t index, ScheduleTask& task) {
-    if (mode_ == Mode::SharedFifo || threadCount_ == 1) return takeInjected(index, task);
+    if (threadCount_ == 1) return takeInjected(index, task);
     auto& worker = *workers_[index];
     if (worker.localRuns >= 32) {
         worker.localRuns = 0;

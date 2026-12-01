@@ -16,12 +16,11 @@ using namespace bronx;
 namespace {
 auto revision = BxConfig::Lookup<int>("probe.revision", 0);
 auto throwReload = BxConfig::Lookup<int>("probe.throw_reload", 0);
-std::atomic<int> reloads{0}, freshMode{-1}, freshTasks{0};
-int mode(BxScheduler::Mode value) { return value == BxScheduler::Mode::WorkStealing; }
+std::atomic<int> reloads{0}, freshTasks{0};
 
 class Server : public BxTcpServer {
 public:
-    Server(BxIoManager* io, BxIoManager* accept) : BxTcpServer(io, accept), io_(io) {}
+    Server(BxIoManager* io, BxIoManager* accept) : BxTcpServer(io, accept) {}
 private:
     void onConnection(BxSocket::ptr client) override {
         BxSocketStream stream(client, false);
@@ -41,9 +40,6 @@ private:
             std::ostringstream response;
             response << "{\"id\":\"" << id << "\",\"revision\":" << revision->getValue()
                      << ",\"reloads\":" << reloads.load()
-                     << ",\"existing\":" << mode(io_->getMode())
-                     << ",\"default\":" << mode(BxScheduler::DefaultMode())
-                     << ",\"fresh\":" << freshMode.load()
                      << ",\"fresh_tasks\":" << freshTasks.load()
                      << ",\"pool_threads\":" << BxCpuPool::GetDefaultPtr()->threadCount()
                      << ",\"recv_timeout\":" << client->getRecvTimeout() << "}\n";
@@ -51,7 +47,6 @@ private:
             if (stream.writeExact(text.data(), text.size()) != int(text.size())) return;
         }
     }
-    BxIoManager* io_;
 };
 
 class App : public BxApplication {
@@ -73,7 +68,6 @@ class App : public BxApplication {
         if (throwReload->getValue() == 1) throw std::runtime_error("reload hook probe");
         if (throwReload->getValue() == 2) throw 42;
         BxIoManager fresh(2, "probe-new");
-        freshMode = mode(fresh.getMode());
         if (!fresh.post([] { ++freshTasks; })) throw std::runtime_error("fresh post rejected");
         fresh.stop();
     }

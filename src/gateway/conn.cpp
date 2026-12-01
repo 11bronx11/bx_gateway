@@ -4,6 +4,7 @@
 #include "net_socket.h"
 #include "log.h"
 #include "io.h"
+#include "fd_context.h"
 #include "endpoint.h"
 #include "trace.h"
 #include "util.h"
@@ -338,8 +339,70 @@ bool GatewayConnection::force_body_err(const GwResponse::ptr& rsp, std::string* 
     return true;
 }
 
-int GatewayConnection::sendAll(const char* data, size_t len) {
-    int n = SendAll(m_sock, data, len);
+static int send_timed(const BxSocket::ptr& sock, const char* data, size_t len,
+                      uint64_t writeMs) {
+    const uint64_t due = upMs() + writeMs;
+    size_t used = 0;
+    while(used < len && leftMs(due)) {
+        if(!sock->isConnected()) {
+            SetFiberErrno(ECANCELED);
+            return -1;
+        }
+        int n = sock->send(data + used, len - used, MSG_DONTWAIT | MSG_NOSIGNAL);
+        if(n > 0) {
+            used += n;
+            continue;
+        }
+        int error = GetFiberErrno();
+        if(n < 0 && error == EINTR) continue;
+        if(n == 0 || (error != EAGAIN && error != EWOULDBLOCK)) return -1;
+
+        auto iom = BxIoManager::Current();
+        uint64_t left = leftMs(due);
+        if(!left) break;
+        if(!iom) return -1;
+        int number = sock->getSocket();
+        auto fd = FdMgr::GetInstance()->get(number);
+        if(!fd || fd->isClose() || sock->getSocket() != number) {
+            SetFiberErrno(ECANCELED);
+            return -1;
+        }
+        struct Wait {
+            std::mutex mutex;
+            bool done = false, expired = false;
+        };
+        auto wait = std::make_shared<Wait>();
+        auto timer = iom->addTimer(left, [wait, sock]() {
+            std::lock_guard lock(wait->mutex);
+            if(wait->done) return;
+            wait->expired = true;
+            sock->close();
+        });
+        if(!timer) return -1;
+        uint64_t old = fd->getTimeout(SO_SNDTIMEO);
+        fd->setTimeout(SO_SNDTIMEO, left);
+        n = SendAll(sock, data + used, len - used);
+        error = n < 0 ? GetFiberErrno() : 0;
+        {
+            std::lock_guard lock(wait->mutex);
+            wait->done = true;
+            if(wait->expired) error = ETIMEDOUT;
+            fd->setTimeout(SO_SNDTIMEO, old);
+        }
+        timer->cancel();
+        if(error || n <= 0 || !leftMs(due)) {
+            SetFiberErrno(error ? error : ETIMEDOUT);
+            return -1;
+        }
+        return (int)len;
+    }
+    if(used == len) return (int)used;
+    SetFiberErrno(ETIMEDOUT);
+    return -1;
+}
+
+int GatewayConnection::sendAll(const char* data, size_t len, uint64_t writeMs) {
+    int n = writeMs ? send_timed(m_sock, data, len, writeMs) : SendAll(m_sock, data, len);
     if(len && n <= 0) m_writeFailed = true;
     return n;
 }
@@ -355,8 +418,7 @@ int GatewayConnection::sendResponseHead(const GwResponse::ptr& rsp) {
 }
 
 // 上游转发:回写上游响应头。保留上游状态码/头部,仅设与客户端的版本 + Connection。
-// 转发场景下本轮与客户端用 close(每请求新上游连,简单可靠),故标记请求关闭。
-int GatewayConnection::sendResponseHeadRaw(const GwResponse::ptr& rsp) {
+int GatewayConnection::sendResponseHeadRaw(const GwResponse::ptr& rsp, uint64_t writeMs) {
     rsp->setVersion(m_request ? m_request->getVersion() : 0x11);
     force_body_err(rsp, nullptr);
     bool close = !m_server->options().keepAlive || (m_request && m_request->isClose());
@@ -364,7 +426,7 @@ int GatewayConnection::sendResponseHeadRaw(const GwResponse::ptr& rsp) {
     if(close && m_request) m_request->setClose(true);
     std::string head = rsp->dumpHead();
     m_lastStatus = rsp->getStatus();
-    int n = sendAll(head.data(), head.size());
+    int n = sendAll(head.data(), head.size(), writeMs);
     if (n <= 0) {
       if (m_request)
         m_request->setClose(true);
@@ -376,6 +438,20 @@ int GatewayConnection::sendResponseHeadRaw(const GwResponse::ptr& rsp) {
 
 int GatewayConnection::sendBodyChunk(const char* data, size_t len) {
     return sendAll(data, len);
+}
+
+int GatewayConnection::sendStreamChunk(BodyFraming framing, const std::string& block,
+                                       uint64_t writeMs) {
+    if(framing == BodyFraming::CHUNKED) {
+        auto out = BodyEncoder::encodeChunk(framing, block.data(), block.size());
+        return sendAll(out.data(), out.size(), writeMs);
+    }
+    return sendAll(block.data(), block.size(), writeMs);
+}
+
+bool GatewayConnection::finishStream(BodyFraming framing, uint64_t writeMs) {
+    auto tail = BodyEncoder::encodeEnd(framing);
+    return tail.empty() || sendAll(tail.data(), tail.size(), writeMs) > 0;
 }
 
 void GatewayConnection::mark_raw_sent(int status) {

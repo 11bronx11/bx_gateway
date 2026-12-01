@@ -1,7 +1,6 @@
 #include "reactor.h"
 #include "fd_context.h"
 #include "task_queue.h"
-#include "scheduler_test_mode.h"
 #include "stack_test_util.h"
 #include "test_util.h"
 #include "util.h"
@@ -20,7 +19,6 @@
 
 namespace {
 using Clock = std::chrono::steady_clock;
-using Mode = bronx::BxScheduler::Mode;
 
 void require(bool value, const char* message) {
     if (!value) {
@@ -62,8 +60,8 @@ std::vector<int> rendezvous(bronx::BxIoManager& iom) {
     return {ids.begin(), ids.end()};
 }
 
-void test_single_fifo(Mode mode) {
-    bronx::BxScheduler scheduler(1, "single-fifo", mode);
+void test_single_fifo() {
+    bronx::BxScheduler scheduler(1, "single-fifo");
     std::vector<int> order;
     require(scheduler.post([&] {
         order.push_back(0);
@@ -88,7 +86,7 @@ void test_single_fifo(Mode mode) {
 }
 
 void test_steal_and_pin() {
-    bronx::BxIoManager iom(4, "steal-pin", false, Mode::WorkStealing);
+    bronx::BxIoManager iom(4, "steal-pin");
     const auto ids = rendezvous(iom);
     constexpr size_t count = 1024;
     std::array<std::atomic<int>, count> calls{};
@@ -121,8 +119,8 @@ void test_steal_and_pin() {
                 iom.getQueueStats().stolen, iom.getQueueStats().stealAttempts);
 }
 
-void test_fairness(Mode mode) {
-    bronx::BxIoManager iom(4, "fairness", false, mode);
+void test_fairness() {
+    bronx::BxIoManager iom(4, "fairness");
     const auto ids = rendezvous(iom);
     struct State { size_t step = 0, lastStart = 0, done = 0; };
     std::array<State, 4> states{};
@@ -152,7 +150,7 @@ void test_fairness(Mode mode) {
 }
 
 void test_stolen_continuation() {
-    bronx::BxIoManager iom(2, "stolen-continuation", false, Mode::WorkStealing);
+    bronx::BxIoManager iom(2, "stolen-continuation");
     const auto ids = rendezvous(iom);
     std::atomic<bool> release{false}, done{false};
     std::atomic<int> resumed{0};
@@ -171,8 +169,8 @@ void test_stolen_continuation() {
     TEST_CHECK(iom.getQueueStats().stolen > 0);
 }
 
-void test_external_fairness(Mode mode) {
-    bronx::BxIoManager iom(4, "external-fairness", false, mode);
+void test_external_fairness() {
+    bronx::BxIoManager iom(4, "external-fairness");
     const auto ids = rendezvous(iom);
     std::atomic<int> started{0}, done{0};
     std::atomic<bool> observed{false};
@@ -192,10 +190,10 @@ void test_external_fairness(Mode mode) {
     TEST_CHECK(observed.load());
 }
 
-void test_producers(Mode mode) {
+void test_producers() {
     constexpr size_t producers = 4, perProducer = 4096;
     std::array<std::atomic<int>, producers * perProducer> calls{};
-    bronx::BxIoManager iom(4, "injection", false, mode);
+    bronx::BxIoManager iom(4, "injection");
     std::atomic<bool> sampling{true}, countsOK{true};
     std::thread sampler([&] {
         while (sampling.load()) {
@@ -228,10 +226,10 @@ void test_producers(Mode mode) {
     TEST_CHECK_EQ(iom.getIdleThreadCount(), size_t(0));
 }
 
-void test_wakeup(Mode mode) {
+void test_wakeup() {
     double maximum = 0;
     for (size_t workers : {2, 4}) {
-        bronx::BxIoManager iom(workers, "wakeup", false, mode);
+        bronx::BxIoManager iom(workers, "wakeup");
         const auto ids = rendezvous(iom);
         for (size_t round = 0; round < 100; ++round) {
             await([&] { return iom.getIdleThreadCount() == workers; }, "all workers idle");
@@ -252,11 +250,11 @@ void test_wakeup(Mode mode) {
     std::printf("WAKEUP rounds=200 max_ms=%.3f\n", maximum);
 }
 
-void test_drain(Mode mode) {
+void test_drain() {
     int sockets[2];
     require(socketpair(AF_UNIX, SOCK_STREAM, 0, sockets) == 0, "socketpair");
     bronx::FdMgr::GetInstance()->get(sockets[0], true);
-    bronx::BxIoManager iom(4, "drain", false, mode);
+    bronx::BxIoManager iom(4, "drain");
     std::atomic<int> consumed{0}, ioDone{0}, timerDone{0}, nested{0};
     auto scope = iom.createTaskScope();
     auto queue = scope->createQueue(128, 3);
@@ -307,8 +305,8 @@ void test_drain(Mode mode) {
     close(sockets[1]);
 }
 
-void test_remove_last_wait(Mode mode) {
-    bronx::BxIoManager iom(4, "remove-wait", false, mode);
+void test_remove_last_wait() {
+    bronx::BxIoManager iom(4, "remove-wait");
     auto timer = iom.addTimer(60000, [] {});
     int sockets[2];
     require(socketpair(AF_UNIX, SOCK_STREAM, 0, sockets) == 0, "drop socketpair");
@@ -331,9 +329,9 @@ void test_remove_last_wait(Mode mode) {
     TEST_CHECK_EQ(iom.getTaskCount(), size_t(0));
 }
 
-void test_post_stop_race(Mode mode) {
+void test_post_stop_race() {
     for (int round = 0; round < 20; ++round) {
-        bronx::BxIoManager iom(4, "post-stop", false, mode);
+        bronx::BxIoManager iom(4, "post-stop");
         std::atomic<size_t> accepted{0}, done{0};
         std::atomic<bool> start{false};
         std::thread producer([&] {
@@ -353,18 +351,16 @@ void test_post_stop_race(Mode mode) {
 
 int main() {
     const int status = stack_test::runChild([] {
-        const auto mode = bronx_test::schedulerMode();
-        std::printf("MODE %s\n", mode == Mode::WorkStealing ? "steal" : "fifo");
-        test_single_fifo(mode);
+        test_single_fifo();
         test_steal_and_pin();
         test_stolen_continuation();
-        test_fairness(mode);
-        test_external_fairness(mode);
-        test_producers(mode);
-        test_wakeup(mode);
-        test_drain(mode);
-        test_remove_last_wait(mode);
-        test_post_stop_race(mode);
+        test_fairness();
+        test_external_fairness();
+        test_producers();
+        test_wakeup();
+        test_drain();
+        test_remove_last_wait();
+        test_post_stop_race();
         return TEST_SUMMARY();
     });
     return stack_test::exited(status) ? 0 : 1;

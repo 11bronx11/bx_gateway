@@ -18,16 +18,10 @@ class BxScheduler {
 public:
     using ptr = std::shared_ptr<BxScheduler>;
     using MutexType = BxMutex;
-    enum class Mode { SharedFifo, WorkStealing };
-
-    // Read framework scheduler.mode for new instances; existing queues never switch.
-    static Mode DefaultMode();
-    BxScheduler(size_t threads = 1, const std::string& name = "",
-                Mode mode = DefaultMode());
+    BxScheduler(size_t threads = 1, const std::string& name = "");
     virtual ~BxScheduler();
 
     const std::string& getName() const { return name_; }
-    Mode getMode() const { return mode_; }
     size_t getThreadCount() const { return threadCount_; }
     size_t getActiveThreadCount() const { return activeThreadCount_.load(); }
     size_t getIdleThreadCount() const { return idleThreadCount_.load(); }
@@ -146,7 +140,6 @@ private:
     Queue injection_;
     std::string name_;
     const size_t threadCount_;
-    const Mode mode_;
     bool started_ = false;
     std::atomic<size_t> activeThreadCount_{0}, idleThreadCount_{0};
     std::atomic<bool> stopping_{false}, closed_{false};

@@ -20,48 +20,40 @@ static auto g_source = bronx::BxConfig::Lookup<std::string>(
 
 class ConfigApp : public bronx::BxApplication {
 public:
-    ConfigApp(std::string source, std::string fallback = {}, size_t threads = 1,
-              bronx::BxScheduler::Mode mode = bronx::BxScheduler::Mode::SharedFifo)
-        : source_(std::move(source)), threads_(threads), mode_(mode) {
+    ConfigApp(std::string source, std::string fallback = {}, size_t threads = 1)
+        : source_(std::move(source)), threads_(threads) {
         if(!fallback.empty()) setConfigPath(std::move(fallback));
     }
 
 protected:
     bool onInit() override {
         auto pool = bronx::BxCpuPool::GetDefaultPtr();
-        bronx::BxIoManager iom(1, "app-config-probe");
-        return pool && pool->threadCount() == threads_ && g_source->getValue() == source_
-            && iom.getMode() == mode_;
+        return pool && pool->threadCount() == threads_ && g_source->getValue() == source_;
     }
 
 private:
     std::string source_;
     size_t threads_;
-    bronx::BxScheduler::Mode mode_;
 };
 
-static bool writeConfig(const fs::path& path, const std::string& source,
-                        const std::string& mode = "shared") {
+static bool writeConfig(const fs::path& path, const std::string& source) {
     std::ofstream out(path);
     out << "app_test:\n"
         << "  source: " << source << "\n"
-        << "scheduler:\n"
-        << "  mode: " << mode << "\n"
         << "cpu_pool:\n"
         << "  threads: 1\n";
     return out.good();
 }
 
 static bool initApp(const std::string& expected, const std::string& fallback,
-                    const std::vector<std::string>& args, size_t threads = 1,
-                    bronx::BxScheduler::Mode mode = bronx::BxScheduler::Mode::SharedFifo) {
+                    const std::vector<std::string>& args, size_t threads = 1) {
     std::vector<std::string> values{"test_app_env_config"};
     values.insert(values.end(), args.begin(), args.end());
     std::vector<char*> argv;
     argv.reserve(values.size() + 1);
     for(auto& value : values) argv.push_back(value.data());
     argv.push_back(nullptr);
-    ConfigApp app(expected, fallback, threads, mode);
+    ConfigApp app(expected, fallback, threads);
     return app.init(static_cast<int>(values.size()), argv.data());
 }
 
@@ -131,20 +123,11 @@ static bool testRelativeConfigSources(const fs::path& dir) {
     return argOk && appOk;
 }
 
-static bool testSchedulerYaml(const fs::path& dir) {
-    const auto path = dir / "scheduler.yml";
-    return writeConfig(path, "scheduler", "work_stealing")
-        && initApp("scheduler", "", {"-c", path.string()}, 1,
-                   bronx::BxScheduler::Mode::WorkStealing)
-        && writeConfig(path, "scheduler", "shared")
-        && initApp("scheduler", "", {"-c", path.string()});
-}
-
 static bool testBronxConfigAndBusinessIsolation(const fs::path& dir) {
     const fs::path framework = dir / "framework.yml";
     {
         std::ofstream out(framework);
-        out << "scheduler:\n  mode: shared\ncpu_pool:\n  threads: 2\n"
+        out << "cpu_pool:\n  threads: 2\n"
                "  max_queue: 0\n  name: cpu\nfiber:\n  stack_size: 131072\n"
                "  stack_pool_size: 8\n  guard_page: true\n"
                "tcp:\n  connect:\n    timeout: 5000\n"
@@ -163,7 +146,6 @@ static bool testBronxConfigAndBusinessIsolation(const fs::path& dir) {
     auto connectTimeout = bronx::BxConfig::Lookup<int>("tcp.connect.timeout", 0, "test");
     auto recvTimeout = bronx::BxConfig::Lookup<uint64_t>("tcp_server.recv_timeout", 0, "test");
     auto logs = bronx::BxConfig::LookupBase("logs");
-    auto scheduler = bronx::BxConfig::LookupBase("scheduler.mode");
 
     // Force the production translation units that own these registrations into this test.
     bronx::set_hook_enable(false);
@@ -174,8 +156,7 @@ static bool testBronxConfigAndBusinessIsolation(const fs::path& dir) {
         && cpuName->getValue() == "cpu" && stackSize->getValue() == 131072
         && stackPool->getValue() == 8 && guardPage->getValue()
         && connectTimeout->getValue() == 5000 && probe.getRecvTimeout() == 120000
-        && recvTimeout->getValue() == 120000 && logs
-        && scheduler && scheduler->toString() == "shared";
+        && recvTimeout->getValue() == 120000 && logs;
 
     if(!ok || bronx::BxConfig::LookupBase("server.address")
        || bronx::BxConfig::LookupBase("server.io_workers")
@@ -190,8 +171,7 @@ static bool testBronxConfigAndBusinessIsolation(const fs::path& dir) {
         && !bronx::BxConfig::LookupBase("server.io_workers")
         && !bronx::BxConfig::LookupBase("upstreams")
         && !bronx::BxConfig::LookupBase("routes")
-        && cpuThreads->getValue() == 2 && guardPage->getValue()
-        && scheduler->toString() == "shared";
+        && cpuThreads->getValue() == 2 && guardPage->getValue();
 }
 
 int main() {
@@ -202,7 +182,6 @@ int main() {
     const bool ok = testConfigPriority(dir)
         && testEnvExeDirectory(dir)
         && testRelativeConfigSources(dir)
-        && testSchedulerYaml(dir)
         && testBronxConfigAndBusinessIsolation(dir);
     fs::remove_all(dir);
     if(!ok) {

@@ -3,6 +3,7 @@ set(gateway_test_targets
     test_gw_body
     test_gw_connection
     test_gw_proxy
+    test_gw_sse
     test_gw_builtin
     test_gw_e2e
     test_gw_boundary

@@ -15,7 +15,7 @@ struct CpuError : std::runtime_error {
 
 static void migration(int kind) {
     auto pool = std::make_shared<BxCpuPool>(BxCpuPool::BxConfig{1});
-    BxIoManager iom(2, "offload-migration", false, bronx_test::schedulerMode());
+    BxIoManager iom(2, "offload-migration");
     auto ids = workers(iom);
     std::atomic<bool> release{false}, started{false}, done{false};
     detail::SetOffloadWaitObserverForTest(observe);
@@ -77,7 +77,7 @@ static void late_completion(bool throws) {
     int fd = -1;
     detail::SetOffloadWaitObserverForTest(observe);
     {
-        BxIoManager iom(2, "offload-cancel", false, bronx_test::schedulerMode());
+        BxIoManager iom(2, "offload-cancel");
         const auto ids = workers(iom);
         auto fiber = std::make_shared<BxFiber>([&, capture = std::move(capture)] {
             try {

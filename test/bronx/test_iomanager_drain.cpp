@@ -22,7 +22,7 @@ static void combined_stop() {
     };
     const auto fds = fdCount();
     auto pool = std::make_shared<BxCpuPool>(BxCpuPool::BxConfig{2});
-    auto iom = std::make_unique<BxIoManager>(2, "combined-stop", false, bronx_test::schedulerMode());
+    auto iom = std::make_unique<BxIoManager>(2, "combined-stop");
     auto scope = iom->createTaskScope();
     auto emptyScope = iom->createTaskScope();
     auto queue = scope->createQueue(1, 1);

@@ -7,6 +7,7 @@
 
 #include "ctx.h"
 #include "rt_cache.h"
+#include "sse.h"
 #include <string>
 #include <vector>
 #include <map>
@@ -40,6 +41,7 @@ struct RouteRule {
     // M9：请求 header 改写（set 在 strip 前，remove 在 set 后）
     std::map<std::string, std::string> reqHeaderSet;
     std::vector<std::string>           reqHeaderRemove;
+    SsePolicy sse;
 
     // M7：per-route 限流（0 = 不限流）
     bool     rateLimitEnabled    = false;

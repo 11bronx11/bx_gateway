@@ -115,8 +115,7 @@ int main(int argc, char** argv) {
     Observation observed(tasks);
     std::vector<double> startLatency((yields || timers || sockets) ? chains : 0);
     Latch completed((yields || timers) ? chains : sockets ? chains * 2 : tasks);
-    BxIoManager iom(workers, "bench", true, std::string(BENCH_MODE) == "steal"
-        ? BxIoManager::Mode::WorkStealing : BxIoManager::Mode::SharedFifo);
+    BxIoManager iom(workers, "bench", true);
 
     // Warm the allocator, Fiber stacks and workers before the timed workload.
     Latch warm(4096);
@@ -209,7 +208,7 @@ int main(int argc, char** argv) {
     std::sort(latency.begin(), latency.end());
     std::sort(startLatency.begin(), startLatency.end());
     const double elapsed = micros(end - begin);
-    std::cout << "RESULT {\"mode\":\"" << BENCH_MODE << "\",\"workload\":\"" << workload
+    std::cout << "RESULT {\"mode\":\"steal\",\"workload\":\"" << workload
         << "\",\"workers\":" << workers << ",\"scale\":" << scale << ",\"tasks\":" << tasks << std::fixed << std::setprecision(3)
         << ",\"wall_ms\":" << elapsed / 1000 << ",\"ops_per_sec\":" << tasks * 1e6 / elapsed
         << ",\"cpu_ms\":" << (cpuMicros(after) - cpuMicros(before)) / 1000

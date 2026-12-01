@@ -14,6 +14,7 @@
 #include "endpoint.h"
 #include "util.h"
 #include "trace.h"
+#include "sse.h"
 #include <strings.h>
 #include <cerrno>
 #include <cctype>
@@ -557,9 +558,10 @@ ForwardResult Upstream::forward(ReqCtx& ctx,
     if(resp_no_body(ctx.request()->getMethod(), rsp->getStatus())) {
         upFraming = BodyFraming::NONE; upCL = 0;
     }
-    std::string contentType = trim_ascii(rsp->getHeader("Content-Type"));
-    bool sse = contentType.size() >= 17
-        && strncasecmp(contentType.c_str(), "text/event-stream", 17) == 0;
+    bool sse = rsp->getStatus() == 200 && upFraming != BodyFraming::NONE
+        && (upFraming != BodyFraming::CONTENT_LENGTH || upCL != 0)
+        && isSse(rsp->getHeader("Content-Type"));
+    const SsePolicy policy = sse && route.rule ? route.rule->sse : SsePolicy{};
     bool counted = headRet.mark == UpMark::FAIL || upFraming == BodyFraming::NONE || sse;
     // headRet.costMs 就是首字节延迟(从 forward 进来到响应头解析完), 反代最该看的数
     GW_TRACE(tag, "up   rsp     " << rsp->getStatus() << " ttfb=" << headRet.costMs << "ms"
@@ -594,9 +596,17 @@ ForwardResult Upstream::forward(ReqCtx& ctx,
     }
     applyHeaders(ctx, outRsp);
     clean_resp_hdrs(outRsp);
+    if(sse && policy.noBuffer) outRsp->setHeader("X-Accel-Buffering", "no");
+    BodyFraming clientFraming = upFraming;
     if(upFraming == BodyFraming::CHUNKED || upFraming == BodyFraming::UNTIL_CLOSE) {
         outRsp->delHeader("Content-Length");
-        outRsp->setHeader("Transfer-Encoding", "chunked");
+        if(ctx.request()->getVersion() == 0x10) {
+            clientFraming = BodyFraming::UNTIL_CLOSE;
+            ctx.request()->setClose(true);
+        } else {
+            clientFraming = BodyFraming::CHUNKED;
+            outRsp->setHeader("Transfer-Encoding", "chunked");
+        }
     } else if(upFraming == BodyFraming::CONTENT_LENGTH) {
         outRsp->delHeader("Transfer-Encoding");
         outRsp->setHeader("Content-Length", std::to_string(upCL));
@@ -616,18 +626,23 @@ ForwardResult Upstream::forward(ReqCtx& ctx,
         }
     }
     ctx.setResponse(outRsp);   // 回填 ctx，供访问日志/metrics 读取上游响应状态
-    if(conn->sendResponseHeadRaw(outRsp) <= 0) {
+    std::optional<SseWatch> watch;
+    if(sse) {
+        if(policy.readIdleMs) usock->setRecvTimeout(policy.readIdleMs);
+        watch.emplace(conn->socket(), usock, policy.maxMs);
+    }
+    if((watch && watch->reason() != SseEnd::NORMAL)
+       || conn->sendResponseHeadRaw(outRsp, policy.writeMs) <= 0) {
         writeFail(ctx);
+        if(watch) watch->finish(SseEnd::DOWNSTREAM);
         finish(headRet, false);
         return ForwardResult::OK;
     }
     ctx.setHandled(true);
     ctx.commitResp(RespState::STREAM, outRsp->getStatus(), bronx::GetCurrentMs());
+    if(watch) watch->established(headRet.costMs);
 
     // 流式回传响应体
-    BodyFraming clientFraming =
-        (upFraming == BodyFraming::CHUNKED || upFraming == BodyFraming::UNTIL_CLOSE)
-        ? BodyFraming::CHUNKED : BodyFraming::CONTENT_LENGTH;
     GW_TRACE(tag, "cli  rsp     " << outRsp->getStatus()
                   << " framing=" << framingName(clientFraming)
                   << " hdrs=" << outRsp->getHeaders().size());
@@ -638,19 +653,17 @@ ForwardResult Upstream::forward(ReqCtx& ctx,
     if(!resp_no_body(ctx.request()->getMethod(), rsp->getStatus())) {
         while((n = reader.readChunk(chunk)) > 0) {
             trace_body_blk(tag, chunk.size(), bodyBegin);
-            int sent;
-            if(clientFraming == BodyFraming::CHUNKED) {
-                std::string enc = BodyEncoder::encodeChunk(clientFraming, chunk.data(), chunk.size());
-                sent = conn->sendBodyChunk(enc.data(), enc.size());
-            } else {
-                sent = conn->sendBodyChunk(chunk.data(), chunk.size());
-            }
+            int sent = conn->sendStreamChunk(clientFraming, chunk, policy.writeMs);
             if(sent <= 0) {
+                int error = GetFiberErrno();
                 trace_body_end(tag, bodyBegin, "client_write_fail");
                 writeFail(ctx);
+                if(watch) watch->finish(error == ETIMEDOUT ? SseEnd::WRITE_TIMEOUT
+                                                           : SseEnd::DOWNSTREAM);
                 finish(headRet, false);
                 return ForwardResult::OK;
             }
+            if(watch) watch->firstBody();
             chunk.clear();
         }
     } else {
@@ -662,26 +675,26 @@ ForwardResult Upstream::forward(ReqCtx& ctx,
     trace_body_end(tag, bodyBegin, reader.hasError() ? "body_error" : "ok");
 
     UpRet bodyRet = headRet;
+    SseEnd streamEnd = SseEnd::NORMAL;
     if(reader.hasError()) {
-        writeFail(ctx);
-        if(ctx.request()) ctx.request()->setClose(true);
+        streamEnd = reader.ioError() == ETIMEDOUT ? SseEnd::READ_TIMEOUT : SseEnd::UPSTREAM;
         if(!counted) {
             bodyRet.mark = UpMark::FAIL;
             bodyRet.why = UpWhy::BAD_BODY;
         }
-    } else {
-        std::string end = BodyEncoder::encodeEnd(clientFraming);
-        if(!end.empty() && conn->sendBodyChunk(end.data(), end.size()) <= 0) {
-            writeFail(ctx);
-        }
+    } else if((!watch || watch->reason() == SseEnd::NORMAL)
+              && !conn->finishStream(clientFraming, policy.writeMs)) {
+        streamEnd = GetFiberErrno() == ETIMEDOUT ? SseEnd::WRITE_TIMEOUT : SseEnd::DOWNSTREAM;
     }
+    if(watch) streamEnd = watch->finish(streamEnd);
+    if(streamEnd != SseEnd::NORMAL) writeFail(ctx);
 
     // 连接可复用判定（必须全部满足，否则丢弃避免串包）：
     //   1. body 读取无错误
     //   2. 上游未要求关闭（Connection: close）
     //   3. 响应精确定界（CL/chunked/none，非 UNTIL_CLOSE——后者靠关连接定界，不可复用）
     //   4. body 读完后缓冲区已排空（无多余字节，否则下个响应会粘包/串包）
-    bool reusable = !reader.hasError()
+    bool reusable = streamEnd == SseEnd::NORMAL
                  && !rsp->isClose()
                  && upFraming != BodyFraming::UNTIL_CLOSE
                  && ubuf.readable() == 0;

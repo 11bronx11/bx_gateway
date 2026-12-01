@@ -67,7 +67,7 @@ std::string receive(int fd, size_t size) {
 
 void streamBoundaries() {
     Pair pair;
-    BxIoManager io(1, "stream", false, bronx_test::schedulerMode());
+    BxIoManager io(1, "stream");
     std::atomic<bool> done{false};
     std::string payload(IOV_MAX + 37, 'x');
     for (size_t i = 0; i < payload.size(); ++i) payload[i] = char('a' + i % 26);
@@ -109,7 +109,7 @@ void streamBoundaries() {
 void partialTerminal() {
     for (int terminal = 0; terminal < 3; ++terminal) {
         Pair pair;
-        BxIoManager io(1, "partial", false, bronx_test::schedulerMode());
+        BxIoManager io(1, "partial");
         if (terminal == 1) pair.socket->setRecvTimeout(40);
         auto bytes = std::make_shared<BxByteArray>(1);
         std::atomic<int> result{99}, error{0};
@@ -139,7 +139,7 @@ void slowReader() {
     Pair pair;
     int small = 4096;
     require(pair.socket->setOption(SOL_SOCKET, SO_SNDBUF, small), "small send buffer");
-    BxIoManager io(1, "slow-reader", false, bronx_test::schedulerMode());
+    BxIoManager io(1, "slow-reader");
     std::string payload(512 * 1024, 'z');
     for (size_t i = 0; i < payload.size(); ++i) payload[i] = char(i % 127);
     std::atomic<bool> done{false};
@@ -185,10 +185,7 @@ private:
 };
 
 void separateManagers() {
-    auto selected = bronx_test::schedulerMode();
-    auto other = selected == BxScheduler::Mode::SharedFifo
-        ? BxScheduler::Mode::WorkStealing : BxScheduler::Mode::SharedFifo;
-    BxIoManager io(2, "serve", false, selected), accept(1, "accept", false, other);
+    BxIoManager io(2, "serve"), accept(1, "accept");
     auto server = std::make_shared<Echo>(&io, &accept);
     TEST_CHECK(!server->start());
     for (int i = 1; i <= 8; ++i) {
@@ -216,8 +213,8 @@ void separateManagers() {
 }
 
 void rejectedDispatch() {
-    BxIoManager io(1, "closed", false, bronx_test::schedulerMode());
-    BxIoManager accept(1, "live-accept", false, bronx_test::schedulerMode());
+    BxIoManager io(1, "closed");
+    BxIoManager accept(1, "live-accept");
     io.stop();
     auto server = std::make_shared<Echo>(&io, &accept);
     require(server->bind(BxIpAddress::Create("127.0.0.1", 0)) && server->start(), "dispatch start");

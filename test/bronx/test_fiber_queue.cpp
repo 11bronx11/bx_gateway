@@ -5,7 +5,7 @@ using namespace bronx;
 using namespace lifecycle_test;
 
 static void mpmc(size_t capacity) {
-    BxIoManager iom(4, "mpmc", false, bronx_test::schedulerMode());
+    BxIoManager iom(4, "mpmc");
     BxFiberQueue<std::unique_ptr<int>> queue(capacity);
     constexpr int producers = 4, perProducer = 500, total = producers * perProducer;
     std::array<std::atomic<int>, total> seen{};
@@ -31,7 +31,7 @@ static void mpmc(size_t capacity) {
 }
 
 static void close_producers() {
-    BxIoManager iom(2, "close-producers", false, bronx_test::schedulerMode());
+    BxIoManager iom(2, "close-producers");
     BxFiberQueue<std::shared_ptr<int>> queue(1);
     require(queue.push(std::make_shared<int>(42)), "initial push failed");
     std::array<std::weak_ptr<int>, 8> resources;
@@ -56,7 +56,7 @@ static void close_producers() {
 }
 
 static void close_consumers() {
-    BxIoManager iom(2, "close-consumers", false, bronx_test::schedulerMode());
+    BxIoManager iom(2, "close-consumers");
     BxFiberQueue<int> queue(1);
     std::atomic<int> closed{0};
     for (int i = 0; i < 8; ++i) iom.post([&] {
@@ -74,7 +74,7 @@ static void close_consumers() {
 }
 
 static void thread_access() {
-    BxIoManager iom(4, "thread-queue", false, bronx_test::schedulerMode());
+    BxIoManager iom(4, "thread-queue");
     BxFiberQueue<int> queue(1);
     constexpr int total = 4000;
     std::array<std::atomic<int>, total> seen{};
