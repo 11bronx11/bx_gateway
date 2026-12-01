@@ -7,6 +7,7 @@
 #include "tcp_listener.h"
 #include "test_paths.h"
 #include "stack_pool.h"
+#include <endian.h>
 #include <filesystem>
 #include <fstream>
 #include <netinet/tcp.h>
@@ -55,14 +56,13 @@ protected:
         socket->setOption(IPPROTO_TCP, TCP_NODELAY, 1);
         BxSocketStream stream(socket);
         for (;;) {
-            auto bytes = std::make_shared<BxByteArray>(3);
-            int n = stream.readExact(bytes, 16);
+            uint64_t bytes[2]{};
+            int n = stream.readExact(bytes, sizeof(bytes));
             if (n == 0) return;
             if (n < 0 && shuttingDown && GetFiberErrno() == ECANCELED) return;
-            require(n == 16, "integration server read");
-            bytes->setPosition(0);
-            auto id = bytes->readFuint64();
-            require(bytes->readFuint64() == answer(id), "request checksum");
+            require(n == int(sizeof(bytes)), "integration server read");
+            auto id = be64toh(bytes[0]);
+            require(be64toh(bytes[1]) == answer(id), "request checksum");
             size_t client = id >> 32;
             auto seq = id & 0xffffffff;
             require(client < sequence.size(), "request client id");
@@ -96,11 +96,8 @@ protected:
                 reply->condition.wait(lock, [&] { return reply->done; });
                 value = reply->value;
             } else ++rejected;
-            bytes->clear();
-            bytes->writeFuint64(id);
-            bytes->writeFuint64(value);
-            bytes->setPosition(0);
-            require(stream.writeExact(bytes, 16) == 16, "integration server write");
+            bytes[1] = htobe64(value);
+            require(stream.writeExact(bytes, sizeof(bytes)) == int(sizeof(bytes)), "integration server write");
         }
     }
 private:
@@ -164,18 +161,14 @@ int main(int argc, char** argv) {
                 }
                 BxSocketStream stream(socket, false);
                 const uint64_t id = (uint64_t(c) << 32) | ++seq;
-                auto bytes = std::make_shared<BxByteArray>(3);
-                bytes->writeFuint64(id);
-                bytes->writeFuint64(answer(id));
-                bytes->setPosition(0);
+                uint64_t bytes[] = {htobe64(id), htobe64(answer(id))};
+                const auto* data = reinterpret_cast<const char*>(&bytes);
                 const auto start = Clock::now();
-                require(stream.writeExact(bytes, 7) == 7, "fragment one");
-                require(stream.writeExact(bytes, 9) == 9, "fragment two");
-                bytes->clear();
-                require(stream.readExact(bytes, 16) == 16, "integration client read");
-                bytes->setPosition(0);
-                require(bytes->readFuint64() == id, "response id");
-                auto value = bytes->readFuint64();
+                require(stream.writeExact(data, 7) == 7, "fragment one");
+                require(stream.writeExact(data + 7, 9) == 9, "fragment two");
+                require(stream.readExact(bytes, sizeof(bytes)) == int(sizeof(bytes)), "integration client read");
+                require(be64toh(bytes[0]) == id, "response id");
+                auto value = be64toh(bytes[1]);
                 if (value == 0) ++clientRejected;
                 else require(value == (id % 97 == 0 ? ~answer(id) : answer(id)), "response checksum");
                 ++responses;

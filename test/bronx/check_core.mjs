@@ -15,7 +15,7 @@ let tests = [
   'test_fiber_errno', 'test_timer', 'test_iomanager_cancel', 'test_fiber_sync',
   'test_fiber_sync_races', 'test_fiber_queue', 'test_task_queue', 'test_offload_migration',
   'test_iomanager_drain', 'test_tcp_server_lifecycle', 'test_socket_stream_semantics',
-  'test_app_lifecycle', 'test_cpu_pool', 'test_address', 'test_bytearray_strict', 'test_bytearray_smoke',
+  'test_app_lifecycle', 'test_cpu_pool', 'test_address',
   'test_hook_fortify', 'test_offload_fd_leak', 'test_crash_handler',
 ];
 if (!sanitizer) tests.push('test_ctx', 'test_stack_pool');

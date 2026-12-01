@@ -1,10 +1,15 @@
 #include "timer.h"
-#include "util.h"
+#include <chrono>
 
 
 
 
 namespace bronx{
+
+static uint64_t nowMs(){
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+}
 
 BxTimer::BxTimer(uint64_t ms, std::function<void()> cb,
         BxTimerManager* manager, bool recurring)
@@ -12,7 +17,7 @@ BxTimer::BxTimer(uint64_t ms, std::function<void()> cb,
         , cb_(cb)
         , manager_(manager)
         , recurring_(recurring){
-    next_ = GetCurrentMs() + ms_;
+    next_ = nowMs() + ms_;
 }
 
 // 只带到期时刻,用作 lower_bound 查找的哨兵
@@ -48,7 +53,7 @@ bool BxTimer::refresh(){
     }
     manager_->timers_.erase(it);
 
-    next_ = GetCurrentMs() + ms_;
+    next_ = nowMs() + ms_;
     // 续期只会往后挪,不可能成为新的堆顶,所以不必通知调度器
     manager_->timers_.insert(shared_from_this());
     return true;
@@ -73,7 +78,7 @@ bool BxTimer::reset(uint64_t ms, bool from_now){
         // from_now 从现在起算,否则接着原起点算
         uint64_t start = 0;
         if(from_now){
-            start = GetCurrentMs();
+            start = nowMs();
         } else {
             start = next_ - ms_;
         }
@@ -107,9 +112,7 @@ bool BxTimer::Comparator::operator()(const BxTimer::ptr& lhs, const BxTimer::ptr
 }
 
 
-BxTimerManager::BxTimerManager(){
-    previousTime_ = GetCurrentMs();
-}
+BxTimerManager::BxTimerManager() = default;
 
 BxTimerManager::~BxTimerManager(){
 }
@@ -142,7 +145,7 @@ uint64_t BxTimerManager::nextTimeout(){
     }
 
     const BxTimer::ptr& next = *timers_.begin();
-    uint64_t now_ms = GetCurrentMs();
+    uint64_t now_ms = nowMs();
     if(now_ms >= next->next_){
         return 0;   // 已到期
     } else {
@@ -151,7 +154,7 @@ uint64_t BxTimerManager::nextTimeout(){
 }
 
 void BxTimerManager::collectExpired(std::vector<std::function<void()>>& cbs){
-    uint64_t now_ms = GetCurrentMs();
+    uint64_t now_ms = nowMs();
     std::vector<BxTimer::ptr> expired;
 
     RWMutexType::WriteLock lock(mutex_);
@@ -161,17 +164,13 @@ void BxTimerManager::collectExpired(std::vector<std::function<void()>>& cbs){
 
     // it 停在第一个还没到期的位置
     auto it = timers_.begin();
-    if(clockWentBack(now_ms)){
-        it = timers_.end();    // 时间回拨了,全当到期处理
-    } else {
-        if((*it)->next_ > now_ms){
-            return;             // 最早的都没到期
-        }
-        BxTimer::ptr now_timer(new BxTimer(now_ms));
-        it = timers_.lower_bound(now_timer);
-        while(it != timers_.end() && (*it)->next_ == now_ms){
-            ++it;               // 把"正好等于 now"的也算进去
-        }
+    if((*it)->next_ > now_ms){
+        return;                 // 最早的都没到期
+    }
+    BxTimer::ptr now_timer(new BxTimer(now_ms));
+    it = timers_.lower_bound(now_timer);
+    while(it != timers_.end() && (*it)->next_ == now_ms){
+        ++it;                   // 把"正好等于 now"的也算进去
     }
 
     expired.insert(expired.begin(), timers_.begin(), it);
@@ -221,17 +220,5 @@ void BxTimerManager::addTimer(BxTimer::ptr timer){
         onEarliestChanged();
     }
 }
-
-// 现在比上次触发还早了 1 小时以上,判定系统时间被回拨
-bool BxTimerManager::clockWentBack(uint64_t now_ms){
-    bool rollover = false;
-    if(now_ms < previousTime_ - 1000*60*60){
-        rollover = true;
-    }
-    previousTime_ = now_ms;
-    return rollover;
-}
-
-
 
 }

@@ -9,8 +9,6 @@ set(bronx_test_targets
     test_address
     test_socket
     test_socket_smoke
-    test_bytearray_strict
-    test_bytearray_smoke
     test_util
     test_ctx
     test_fiber

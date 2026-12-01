@@ -1,6 +1,5 @@
 #pragma once
 // 轻量测试断言工具 —— 供 reactor 加固测试统一使用。
-// 不引第三方框架,风格沿用 test_bytearray_smoke.cpp 的 EXPECT 宏。
 // 用法:
 //   #include "test_util.h"
 //   TEST_CHECK(cond);            // 布尔断言

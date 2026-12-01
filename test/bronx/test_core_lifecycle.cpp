@@ -184,10 +184,9 @@ void fragmented_stream() {
     protected:
         void onConnection(BxSocket::ptr client) override {
             BxSocketStream stream(client);
-            auto bytes = std::make_shared<BxByteArray>(1);
-            require(stream.readExact(bytes, 1100) == 1100, "fragmented stream read");
-            bytes->setPosition(0);
-            require(stream.writeExact(bytes, 1100) == 1100, "fragmented stream write");
+            char bytes[1100];
+            require(stream.readExact(bytes, sizeof(bytes)) == 1100, "fragmented stream read");
+            require(stream.writeExact(bytes, sizeof(bytes)) == 1100, "fragmented stream write");
             completed = true;
         }
     };

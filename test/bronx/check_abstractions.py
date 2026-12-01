@@ -16,7 +16,7 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 NETWORK = ['test_socket', 'test_socket_smoke', 'test_socket_stream_semantics',
            'test_tcp_server_lifecycle', 'test_core_lifecycle', 'test_net_abstractions']
-SUPPORT = ['test_address', 'test_bytearray_strict', 'test_bytearray_smoke', 'test_config_contracts',
+SUPPORT = ['test_address', 'test_config_contracts',
            'test_app_env_config', 'test_app_lifecycle', 'test_app_shutdown',
            'test_scheduler_config', 'test_log_defaults', 'test_log_json',
            'test_log_sampling', 'test_log_async', 'test_log_layer',

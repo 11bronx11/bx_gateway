@@ -1,6 +1,5 @@
 #include "sock_stream.h"
 #include "fiber.h"
-#include <climits>
 
 
 
@@ -31,61 +30,14 @@ int BxSocketStream::read(void* buffer, size_t length){
     return socket_->recv(buffer, length);
 }
 
-int BxSocketStream::read(BxByteArray::ptr ba, size_t length){
-    if (!ba) { SetFiberErrno(EINVAL); return -1; }
-    if(!isConnected()){
-        SetFiberErrno(ENOTCONN);
-        return -1;
-    }
-    if(length == 0){
-        return 0;
-    }
-    std::vector<iovec> iovs;
-    // 获取ByteArray的写缓存，读取到的数据写入ByteArray
-    uint64_t size = ba->peekWriteIovec(iovs, length);
-    if(size == 0 || iovs.empty()){
-        return 0;
-    }
-    if (iovs.size() > IOV_MAX) iovs.resize(IOV_MAX);
-    int rt = socket_->recv(&iovs[0], iovs.size());
-    if(rt > 0){
-        // 更新m_position与m_size
-        ba->setPosition(ba->getPosition() + rt);
-    }
-    return rt;
-}
-
 // 往 socket 写,转手交给 BxSocket::send。>0 已写字节数,<0 出错(没连接就 ENOTCONN)。
 // 上层 write 最底层就落到这,发送缓冲满时在这让出协程。
-int BxSocketStream::write(void* buffer, size_t length){
+int BxSocketStream::write(const void* buffer, size_t length){
     if(!isConnected()){
         SetFiberErrno(ENOTCONN);
         return -1;
     }
     return socket_->send(buffer, length);
-}
-
-int BxSocketStream::write(BxByteArray::ptr ba, size_t length){
-    if (!ba) { SetFiberErrno(EINVAL); return -1; }
-    if(!isConnected()){
-        SetFiberErrno(ENOTCONN);
-        return -1;
-    }
-    if(length == 0){
-        return 0;
-    }
-    std::vector<iovec> iovs;
-    // 获取ByteArray的读缓存，写入的数据读入ByteArray
-    uint64_t size = ba->peekReadIovec(iovs, length);
-    if(size == 0 || iovs.empty()){
-        return 0;
-    }
-    if (iovs.size() > IOV_MAX) iovs.resize(IOV_MAX);
-    int rt = socket_->send(&iovs[0], iovs.size());
-    if(rt > 0){
-        ba->setPosition(ba->getPosition() + rt);
-    }
-    return rt;
 }
 
 // 关闭流

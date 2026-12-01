@@ -13,7 +13,7 @@ namespace bronx{
 class BxTimerManager;
 
 // 一个定时器(一次性或循环)。一般不直接 new,由 BxTimerManager::addTimer 建。
-// next_ 是绝对到期时刻(now + ms_);循环的到期后按 ms_ 自动重排。
+// next_ 是单调时钟的到期时刻(毫秒);循环的到期后按 ms_ 自动重排。
 class BxTimer: public std::enable_shared_from_this<BxTimer>{
     friend class BxTimerManager;
 
@@ -80,7 +80,6 @@ protected:
 
 private:
     void addTimer(BxTimer::ptr timer);
-    bool clockWentBack(uint64_t now_ms);   // 检测系统时间回拨
 
 private:
     RWMutexType mutex_;
@@ -89,7 +88,6 @@ private:
     std::set<BxTimer::ptr, BxTimer::Comparator> timers_;
     // 防抖:避免频繁重复通知。nextTimeout 读锁下写、addTimer 写锁下写,非互斥,得用 atomic。
     std::atomic<bool> tickled_{false};
-    uint64_t previousTime_ = 0;    // 上次触发时刻,配合回拨检测
 };
 
 

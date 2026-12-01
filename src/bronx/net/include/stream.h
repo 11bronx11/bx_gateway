@@ -1,7 +1,7 @@
 #pragma once
 
+#include <cstddef>
 #include <memory>
-#include "bytearray.h"
 
 
 namespace bronx{
@@ -23,24 +23,12 @@ public:
 
     virtual ~Stream(){}
 
-    // 读写数据可以用裸指针,也可以用 BxByteArray 承载
-
     virtual int read(void* buffer, size_t length) = 0;
-    virtual int read(BxByteArray::ptr ba, size_t length) = 0;
-    virtual int readExact(void* buffer, size_t length);
-    virtual int readExact(BxByteArray::ptr ba, size_t length);
-
-    virtual int write(void* buffer, size_t length) = 0;
-    virtual int write(BxByteArray::ptr ba, size_t length) = 0;
-    virtual int writeExact(void* buffer, size_t length);
-    virtual int writeExact(BxByteArray::ptr ba, size_t length);
-
-    // const 缓冲区的便捷重载
-    int writeExact(const void* buffer, size_t length){
-        return writeExact(const_cast<void*>(buffer), length);
-    }
-
+    virtual int write(const void* buffer, size_t length) = 0;
     virtual void close() = 0;
+
+    int readExact(void* buffer, size_t length);
+    int writeExact(const void* buffer, size_t length);
 };
 
 

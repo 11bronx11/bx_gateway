@@ -20,7 +20,7 @@ const core = [
   'test_crash_handler', 'test_core_integration', 'test_chain_e2e', 'test_socket', 'test_socket_smoke',
   'test_kernel_contracts',
 ];
-const support = ['test_address', 'test_bytearray_strict', 'test_bytearray_smoke',
+const support = ['test_address',
   'test_sync', 'test_thread_caps', 'test_singleton',
   'test_util', 'test_log_defaults', 'test_log_json', 'test_log_sampling', 'test_log_async',
   'test_log_layer', 'fatal_barrier_async_log', 'test_chain_integration',

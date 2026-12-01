@@ -118,10 +118,6 @@ static void test_stream_notconn() {
     const auto huge = size_t(INT_MAX) + 1;
     TEST_CHECK(ss.readExact(buf, huge) == -1 && bronx::GetFiberErrno() == EOVERFLOW);
     TEST_CHECK(ss.writeExact(buf, huge) == -1 && bronx::GetFiberErrno() == EOVERFLOW);
-    TEST_CHECK(ss.readExact(bronx::BxByteArray::ptr{}, huge) == -1 && bronx::GetFiberErrno() == EOVERFLOW);
-    TEST_CHECK(ss.writeExact(bronx::BxByteArray::ptr{}, huge) == -1 && bronx::GetFiberErrno() == EOVERFLOW);
-    TEST_CHECK(ss.read(bronx::BxByteArray::ptr{}, 1) == -1 && bronx::GetFiberErrno() == EINVAL);
-    TEST_CHECK(ss.write(bronx::BxByteArray::ptr{}, 1) == -1 && bronx::GetFiberErrno() == EINVAL);
 }
 
 int main() {

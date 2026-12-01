@@ -1,7 +1,6 @@
 #include "lifecycle_test_util.h"
 #include "sock_stream.h"
 #include "tcp_listener.h"
-#include <climits>
 #include <filesystem>
 #include <poll.h>
 #include <thread>
@@ -69,21 +68,17 @@ void streamBoundaries() {
     Pair pair;
     BxIoManager io(1, "stream");
     std::atomic<bool> done{false};
-    std::string payload(IOV_MAX + 37, 'x');
+    std::string payload(4096, 'x');
     for (size_t i = 0; i < payload.size(); ++i) payload[i] = char('a' + i % 26);
     io.post([&] {
         BxSocketStream stream(pair.socket, false);
         char prefix[8]{};
         TEST_CHECK_EQ(stream.readExact(prefix, 8), 8);
         TEST_CHECK(std::string(prefix, 8) == "abcdefgh");
-        auto bytes = std::make_shared<BxByteArray>(1);
-        TEST_CHECK_EQ(stream.readExact(bytes, payload.size()), int(payload.size()));
-        TEST_CHECK_EQ(bytes->getPosition(), payload.size());
-        bytes->setPosition(0);
-        TEST_CHECK(bytes->toString() == payload);
-        TEST_CHECK_EQ(stream.writeExact(bytes, payload.size()), int(payload.size()));
-        TEST_CHECK_EQ(bytes->getPosition(), payload.size());
-        TEST_CHECK_EQ(stream.write(bytes, 1), 0);
+        std::string bytes(payload.size(), '\0');
+        TEST_CHECK_EQ(stream.readExact(bytes.data(), bytes.size()), int(bytes.size()));
+        TEST_CHECK(bytes == payload);
+        TEST_CHECK_EQ(stream.writeExact(bytes.data(), bytes.size()), int(bytes.size()));
         TEST_CHECK_EQ(stream.readExact(prefix, 0), 0);
         TEST_CHECK_EQ(stream.writeExact(prefix, 0), 0);
         done = true;
@@ -111,13 +106,13 @@ void partialTerminal() {
         Pair pair;
         BxIoManager io(1, "partial");
         if (terminal == 1) pair.socket->setRecvTimeout(40);
-        auto bytes = std::make_shared<BxByteArray>(1);
+        char bytes[8]{};
         std::atomic<int> result{99}, error{0};
         std::atomic<bool> done{false};
         sendAll(pair.peer.value, "abc");
         io.post([&] {
             BxSocketStream stream(pair.socket, false);
-            result = stream.readExact(bytes, 8);
+            result = stream.readExact(bytes, sizeof(bytes));
             error = GetFiberErrno();
             done = true;
         });
@@ -127,9 +122,8 @@ void partialTerminal() {
         await([&] { return done.load(); }, "partial terminal completion");
         TEST_CHECK_EQ(result.load(), terminal == 0 ? 0 : -1);
         if (terminal) TEST_CHECK_EQ(error.load(), terminal == 1 ? ETIMEDOUT : ECANCELED);
-        TEST_CHECK_EQ(bytes->getPosition(), size_t(3));
-        bytes->setPosition(0);
-        TEST_CHECK(bytes->toString() == "abc");
+        TEST_CHECK(std::string(bytes, 3) == "abc");
+        TEST_CHECK(std::string(bytes + 3, 5) == std::string(5, '\0'));
         io.stop();
         TEST_CHECK_EQ(io.getPendingEventCount(), size_t(0));
     }

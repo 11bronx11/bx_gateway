@@ -17,7 +17,7 @@ const targets = {
   CPU: ['test_cpu_pool'], OFF: ['test_offload_migration', 'test_cpu_pool', 'test_offload_fd_leak'],
   NET: ['test_socket', 'test_socket_smoke', 'test_tcp_server_lifecycle', 'test_core_lifecycle'],
   STR: ['test_socket_stream_semantics', 'test_core_lifecycle', 'test_core_integration'],
-  BA: ['test_bytearray_strict', 'test_bytearray_smoke'], ADR: ['test_address'],
+  ADR: ['test_address'],
   BASE: ['test_sync', 'test_thread_caps', 'test_singleton', 'test_util'],
   CFG: ['test_app_env_config', 'test_scheduler_config', 'test_chain_integration', 'test_kernel_contracts'],
   LOG: ['test_log_defaults', 'test_log_json', 'test_log_sampling', 'test_log_async', 'test_log_layer', 'fatal_barrier_async_log'],

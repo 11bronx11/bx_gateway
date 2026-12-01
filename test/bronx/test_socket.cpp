@@ -17,7 +17,6 @@
 #include "io_hook.h"
 #include "fd_context.h"
 #include "sock_stream.h"
-#include "bytearray.h"
 
 #include <sys/socket.h>
 #include <sys/un.h>
@@ -753,9 +752,9 @@ static void test_peer_close(){
     server->close();
 }
 
-// ========== BxSocketStream + BxByteArray ==========
-static void test_socket_stream_bytearray(){
-    BRONX_LOG_INFO(g_logger) << "--- test_socket_stream_bytearray ---";
+// ========== BxSocketStream ==========
+static void test_socket_stream(){
+    BRONX_LOG_INFO(g_logger) << "--- test_socket_stream ---";
 
     auto server = bronx::BxSocket::MakeTcpSocket();
     EXPECT(server->bind(bronx::BxIpAddress::Create("127.0.0.1", 0)));
@@ -778,26 +777,20 @@ static void test_socket_stream_bytearray(){
         }
 
         bronx::BxSocketStream stream(accepted, false);
-        bronx::BxByteArray::ptr null_ba;
-        EXPECT(stream.read(null_ba, 1) < 0);
-        EXPECT(wait_fd(accepted->getSocket(), POLLIN, 3000));
-
-        bronx::BxByteArray::ptr rx(new bronx::BxByteArray(16));
-        int n = stream.read(rx, payload.size());
-        EXPECT(n == (int)payload.size());
-        if(n > 0){
-            rx->setPosition(0);
-            EXPECT(rx->toString() == payload);
+        std::string rx(payload.size() + chunk_payload.size(), '\0');
+        size_t off = 0;
+        while(off < rx.size()){
+            if(!wait_fd(accepted->getSocket(), POLLIN, 3000)){
+                break;
+            }
+            int n = stream.read(rx.data() + off, rx.size() - off);
+            if(n <= 0){
+                break;
+            }
+            off += n;
         }
-        EXPECT(stream.read(rx, 0) == 0);
-
-        bronx::BxByteArray::ptr small(new bronx::BxByteArray(8));
-        EXPECT(wait_fd(accepted->getSocket(), POLLIN, 3000));
-        EXPECT(stream.read(small, 8) == 8);
-        EXPECT(wait_fd(accepted->getSocket(), POLLIN, 3000));
-        EXPECT(stream.read(small, 8) == 8);
-        small->setPosition(0);
-        EXPECT(small->toString() == chunk_payload);
+        EXPECT(off == rx.size());
+        EXPECT(rx == payload + chunk_payload);
 
         srv_ok = true;
         accepted->close();
@@ -806,14 +799,8 @@ static void test_socket_stream_bytearray(){
     auto client = bronx::BxSocket::MakeTcpSocket();
     EXPECT(client->connect(bronx::BxIpAddress::Create("127.0.0.1", port)));
     bronx::BxSocketStream stream(client, false);
-    bronx::BxByteArray::ptr null_ba;
-    EXPECT(stream.write(null_ba, 1) < 0);
-
-    bronx::BxByteArray::ptr tx(new bronx::BxByteArray(16));
-    tx->write(payload.data(), payload.size());
-    tx->setPosition(0);
-    EXPECT(stream.write(tx, 0) == 0);
-    EXPECT(stream.writeExact(tx, payload.size()) == (int)payload.size());
+    EXPECT(stream.write(payload.data(), 0) == 0);
+    EXPECT(stream.writeExact(payload.data(), payload.size()) == (int)payload.size());
     EXPECT(stream.writeExact(chunk_payload.data(), chunk_payload.size()) == (int)chunk_payload.size());
 
     srv_th.join();
@@ -982,7 +969,7 @@ int main(){
     run_case(test_cancel);       // 十一、cancel（BxIoManager 内）
     run_case(test_error_paths);  // 十二、错误路径
     run_case(test_peer_close);   // 对端关闭
-    run_case(test_socket_stream_bytearray); // BxSocketStream + BxByteArray iovec
+    run_case(test_socket_stream);
     run_case(test_stress);       // 十三、稳定性
 
     BRONX_LOG_INFO(g_logger) << "==== checks=" << g_checks

@@ -16,10 +16,7 @@ public:
     ~BxSocketStream();
 
     virtual int read(void* buffer, size_t length) override;
-    virtual int read(BxByteArray::ptr ba, size_t length) override;
-
-    virtual int write(void* buffer, size_t length) override;
-    virtual int write(BxByteArray::ptr ba, size_t length) override;
+    virtual int write(const void* buffer, size_t length) override;
 
     virtual void close() override;
 
