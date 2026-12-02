@@ -1,6 +1,8 @@
 #include "buf.h"
+#include "stream.h"
 #include "mempool.h"
 #include "net_socket.h"
+#include <algorithm>
 #include <cstring>
 #include <limits>
 #include <stdexcept>
@@ -33,15 +35,17 @@ InBuf::~InBuf() {
     if(m_data) MemAlloc::free(m_data, m_cap);
 }
 
+void InBuf::compact() {
+    if(m_rpos == 0) return;
+    size_t r = readable();
+    if(r > 0) memmove(m_data, m_data + m_rpos, r);
+    m_rpos = 0;
+    m_wpos = r;
+}
+
 void InBuf::ensure_writable(size_t need) {
     if(m_cap - m_wpos >= need) return;
-    // 先左移回收已消费空间
-    size_t r = readable();
-    if(m_rpos > 0) {
-        if(r > 0) memmove(m_data, m_data + m_rpos, r);
-        m_rpos = 0;
-        m_wpos = r;
-    }
+    compact();
     if(m_cap - m_wpos >= need) return;
     // 扩容
     if(need > std::numeric_limits<size_t>::max() - m_wpos) {
@@ -71,10 +75,15 @@ void InBuf::append(const char* data, size_t len) {
     m_wpos += len;
 }
 
-int InBuf::fill(bronx::BxSocket* sock) {
-    const size_t chunk = 4096;
-    ensure_writable(chunk);
-    int n = sock->recv(m_data + m_wpos, chunk);
+int InBuf::fill(bronx::BxSocket* sock, bronx::Stream* stream) {
+    constexpr size_t chunk = 4096;
+    if(m_cap - m_wpos < chunk) {
+        compact();
+        // 尾部还够读半块时先用现有容量，分帧残留几个字节也可继续读。
+        if(m_cap - m_wpos < chunk / 2) ensure_writable(chunk);
+    }
+    auto len = std::min(chunk, m_cap - m_wpos);
+    int n = stream ? stream->read(m_data + m_wpos, len) : sock->recv(m_data + m_wpos, len);
     if(n > 0) m_wpos += n;
     return n;
 }

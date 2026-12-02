@@ -1,7 +1,9 @@
 #include "http_msg.h"
+#include "http_write.h"
 #include "str.h"
 #include <strings.h>   // strcasecmp
 #include <algorithm>
+#include <array>
 
 namespace bronx {
 namespace gateway {
@@ -73,9 +75,16 @@ bool CaseInsensitiveLess::operator()(const std::string& a, const std::string& b)
     return strcasecmp(a.c_str(), b.c_str()) < 0;
 }
 
-// 版本号 uint8(0x11) -> "HTTP/1.1"
-static std::string ver_to_str(uint8_t v) {
-    return std::string("HTTP/") + std::to_string(v >> 4) + "." + std::to_string(v & 0x0F);
+template<class Msg>
+static std::string dump_head(const Msg& msg) {
+    HttpWriter writer(msg, true);
+    std::string out;
+    std::array<char, HttpWriter::BlockSize> buf;
+    for(auto part = writer.next(buf); !part.empty(); part = writer.next(buf)) {
+        out.append(part);
+        writer.consume(part.size());
+    }
+    return writer.isDone() ? out : std::string();
 }
 
 static void erase_hdr(HeaderList& headers, const std::string& key) {
@@ -113,23 +122,7 @@ void GwRequest::delHeader(const std::string& key) {
 }
 
 std::string GwRequest::dumpHead() const {
-    std::stringstream ss;
-    // 请求行:METHOD SP path[?query] SP HTTP/x.y CRLF
-    const char* method = m_methodRaw.empty() ? HttpMethodToString(m_method) : m_methodRaw.c_str();
-    ss << method << " " << m_path;
-    if(!m_query.empty()) ss << "?" << m_query;
-    ss << " " << ver_to_str(m_version) << "\r\n";
-    if(!m_headerList.empty()) {
-        for(const auto& h : m_headerList) {
-            ss << h.first << ": " << h.second << "\r\n";
-        }
-    } else {
-        for(auto& h : m_headers) {
-            ss << h.first << ": " << h.second << "\r\n";
-        }
-    }
-    ss << "\r\n";
-    return ss.str();
+    return dump_head(*this);
 }
 
 // GwResponse
@@ -157,7 +150,12 @@ void GwResponse::setHeader(const std::string& key, const std::string& val) {
 }
 
 void GwResponse::addHeader(const std::string& key, const std::string& val) {
-    m_headers[key] = val;
+    auto it = m_headers.find(key);
+    if(strcasecmp(key.c_str(), "Vary") == 0 && it != m_headers.end() && !it->second.empty()) {
+        if(!val.empty()) it->second += ", " + val;
+    } else {
+        m_headers[key] = val;
+    }
     m_headerList.emplace_back(key, val);
 }
 
@@ -167,21 +165,7 @@ void GwResponse::delHeader(const std::string& key) {
 }
 
 std::string GwResponse::dumpHead() const {
-    std::stringstream ss;
-    const std::string reason = m_reason.empty() ? HttpStatusReason(m_status) : m_reason;
-    // 状态行:HTTP/x.y SP code SP reason CRLF
-    ss << ver_to_str(m_version) << " " << m_status << " " << reason << "\r\n";
-    if(!m_headerList.empty()) {
-        for(const auto& h : m_headerList) {
-            ss << h.first << ": " << h.second << "\r\n";
-        }
-    } else {
-        for(auto& h : m_headers) {
-            ss << h.first << ": " << h.second << "\r\n";
-        }
-    }
-    ss << "\r\n";
-    return ss.str();
+    return dump_head(*this);
 }
 
 } // namespace gateway

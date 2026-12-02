@@ -22,6 +22,7 @@ enum class ForwardResult {
     REQUEST_TOO_LARGE,// 客户端请求体过大 → 413
     EXPECT_FAIL,     // 不支持的 Expect → 417
     UPSTREAM_BUSY,
+    LOCAL_ERROR,
 };
 
 class Upstream {

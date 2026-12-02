@@ -12,7 +12,7 @@ namespace gateway {
 struct GatewayOptions {
     // -- 超时(毫秒)--
     uint64_t headerTimeoutMs = 10 * 1000;   // 读完请求头的超时
-    uint64_t bodyTimeoutMs   = 30 * 1000;   // 读完请求体的超时
+    uint64_t bodyTimeoutMs   = 30 * 1000;   // 请求体每次接收的超时
     uint64_t idleTimeoutMs   = 60 * 1000;   // keep-alive 空闲超时(等下个请求)
 
     // -- 准入限制 --

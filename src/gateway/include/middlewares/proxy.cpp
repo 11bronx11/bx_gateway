@@ -57,6 +57,8 @@ Middleware::ptr MakeProxyMiddleware(uint64_t connectTimeoutMs, uint64_t recvTime
                     reply(ctx, 502); break;
                 case ForwardResult::UPSTREAM_TIMEOUT:
                     reply(ctx, 504); break;
+                case ForwardResult::LOCAL_ERROR:
+                    reply(ctx, 500); break;
                 case ForwardResult::UPSTREAM_BUSY:
                     reply(ctx, 503); break;
                 case ForwardResult::BAD_REQUEST_BODY:

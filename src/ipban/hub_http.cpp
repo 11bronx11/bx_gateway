@@ -1,30 +1,23 @@
 #include "hub_http.h"
+#include "http_parse.h"
+#include "io.h"
 #include <algorithm>
 #include <sstream>
 
 namespace bronx {
 namespace ipban {
 
-static bool sendFull(const bronx::BxSocket::ptr& sock, const void* data, size_t len) {
-    const char* p = static_cast<const char*>(data);
-    while(len) {
-        int n = sock->send(p, len);
-        if(n <= 0) return false;
-        p += n;
-        len -= n;
-    }
-    return true;
-}
-
 static void reply(const bronx::BxSocket::ptr& sock, int code,
-                  const char* text, const std::string& body) {
-    std::ostringstream out;
-    out << "HTTP/1.1 " << code << " " << text << "\r\n"
-        << "Content-Type: text/plain; charset=utf-8\r\n"
-        << "Content-Length: " << body.size() << "\r\n"
-        << "Connection: close\r\n\r\n" << body;
-    std::string raw = out.str();
-    sendFull(sock, raw.data(), raw.size());
+                  const char* text, const std::string& body,
+                  uint8_t version = 0x11, bool head = false) {
+    gateway::GwResponse rsp;
+    rsp.setStatus(code);
+    rsp.setVersion(version);
+    rsp.setReason(text);
+    rsp.setHeader("Content-Type", "text/plain; charset=utf-8");
+    rsp.setHeader("Content-Length", std::to_string(body.size()));
+    rsp.setHeader("Connection", "close");
+    gateway::SendHttpResponse(sock, rsp, body, head);
 }
 
 static std::string metrics(const HubStat& s) {
@@ -110,28 +103,43 @@ HubHttp::HubHttp(Daemon* daemon, bronx::BxIoManager* iom)
 }
 
 void HubHttp::onConnection(bronx::BxSocket::ptr client) {
+    constexpr size_t kMaxHead = 4096;
     std::string head;
     head.reserve(1024);
     char buf[512];
-    while(head.size() < 4096 && head.find("\r\n\r\n") == std::string::npos) {
-        int n = client->recv(buf, std::min(sizeof(buf), 4096 - head.size()));
+    size_t end;
+    while((end = head.find("\r\n\r\n")) == std::string::npos && head.size() < kMaxHead) {
+        int n = client->recv(buf, std::min(sizeof(buf), kMaxHead - head.size()));
         if(n <= 0) return;
         head.append(buf, n);
     }
-    size_t end = head.find("\r\n");
-    if(end == std::string::npos) return;
-    std::string line = head.substr(0, end);
+    if(end == std::string::npos) {
+        reply(client, 431, "Request Header Fields Too Large", "header too large\n");
+        return;
+    }
+    gateway::HttpReqParser parser(kMaxHead, UINT64_MAX);
+    size_t used = parser.execute(head.data(), end + 4);
+    if(parser.hasError() || !parser.isFinished() || used != end + 4) {
+        int status = parser.error() == gateway::HttpParseError::RESOURCE ? 500
+            : (parser.error() == gateway::HttpParseError::UNSUPPORTED ? 501 : 400);
+        reply(client, status, gateway::HttpStatusReason(status), "invalid request\n");
+        return;
+    }
+    auto req = parser.getData();
+    bool get = req->getMethod() == gateway::HttpMethod::GET && !req->hasQuery();
     HubStat stat = m_daemon ? m_daemon->hubStat() : HubStat{};
-    if(line == "GET /healthz HTTP/1.1" || line == "GET /healthz HTTP/1.0") {
+    if(get && req->getPath() == "/healthz") {
         bool ok = stat.up && (!stat.db.enabled || stat.db.ok);
-        reply(client, ok ? 200 : 503, ok ? "OK" : "Unavailable", ok ? "ok\n" : "db failed\n");
+        reply(client, ok ? 200 : 503, ok ? "OK" : "Unavailable", ok ? "ok\n" : "db failed\n",
+              req->getVersion());
         return;
     }
-    if(line == "GET /metrics HTTP/1.1" || line == "GET /metrics HTTP/1.0") {
-        reply(client, 200, "OK", metrics(stat));
+    if(get && req->getPath() == "/metrics") {
+        reply(client, 200, "OK", metrics(stat), req->getVersion());
         return;
     }
-    reply(client, 404, "Not Found", "not found\n");
+    reply(client, 404, "Not Found", "not found\n", req->getVersion(),
+          req->getMethod() == gateway::HttpMethod::HEAD);
 }
 
 } // namespace ipban

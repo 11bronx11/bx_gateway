@@ -42,7 +42,8 @@ public:
                                                      bronx::BxIoManager* iom,
                                                      std::shared_ptr<bronx::ipban::Guard> guard,
                                                      std::shared_ptr<bronx::ipban::Reporter> reporter,
-                                                     bronx::ipban::StaticPolicy* pending);
+                                                     bronx::ipban::StaticPolicy* pending,
+                                                     std::shared_ptr<TlsState> state = {});
 };
 
 } // namespace gateway

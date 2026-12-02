@@ -29,14 +29,15 @@ AdminServer::AdminServer(GatewayServer* gw,
 
 static void sendPlain(bronx::BxSocket::ptr& sock, int status,
                        const std::string& body,
-                       const std::string& ct = "text/plain") {
-    std::ostringstream ss;
-    ss << "HTTP/1.1 " << status << " \r\n"
-       << "Content-Type: " << ct << "\r\n"
-       << "Content-Length: " << body.size() << "\r\n"
-       << "Connection: close\r\n\r\n" << body;
-    auto s = ss.str();
-    SendAll(sock, s.data(), s.size());
+                       const std::string& ct = "text/plain",
+                       uint8_t version = 0x11, bool head = false) {
+    GwResponse rsp;
+    rsp.setStatus(status);
+    rsp.setVersion(version);
+    rsp.setHeader("Content-Type", ct);
+    rsp.setHeader("Content-Length", std::to_string(body.size()));
+    rsp.setHeader("Connection", "close");
+    SendHttpResponse(sock, rsp, body, head);
 }
 
 static std::string json_esc(const std::string& s) {
@@ -519,25 +520,36 @@ static void write_up_json(std::ostringstream& j, const ConfigSnapshot::ptr& cfg)
 }
 
 void AdminServer::onConnection(bronx::BxSocket::ptr client) {
+    constexpr size_t kMaxHead = 8192;
     InBuf buf(4096);
     size_t headLen = 0;
-    for(int i = 0; i < 20 && headLen == 0; ++i) {
+    while((headLen = buf.findHeaderEnd()) == 0 && buf.readable() < kMaxHead) {
         if(buf.fill(client.get()) <= 0) return;
-        headLen = buf.findHeaderEnd();
     }
-    if(headLen == 0) return;
+    if(headLen == 0 || headLen > kMaxHead) {
+        sendPlain(client, 431, "header too large\n");
+        return;
+    }
 
-    HttpReqParser parser;
-    std::string head(buf.peek(), headLen);
-    parser.execute(head.c_str(), headLen);
-    if(parser.hasError() || !parser.isFinished()) return;
+    HttpReqParser parser(kMaxHead, UINT64_MAX);
+    size_t used = parser.execute(buf.peek(), headLen);
+    if(parser.hasError() || !parser.isFinished() || used != headLen) {
+        int status = parser.error() == HttpParseError::RESOURCE ? 500
+            : (parser.error() == HttpParseError::UNSUPPORTED ? 501 : 400);
+        sendPlain(client, status, std::string(HttpStatusReason(status)) + "\n");
+        return;
+    }
 
     auto req = parser.getData();
     std::string path = req->getPath();
     std::string method = HttpMethodToString(req->getMethod());
 
+    auto send = [&](int status, const std::string& body, const std::string& ct = "text/plain") {
+        sendPlain(client, status, body, ct, req->getVersion(), req->getMethod() == HttpMethod::HEAD);
+    };
+
     if(path == "/healthz") {
-        sendPlain(client, 200, "OK\n");
+        send(200, "OK\n");
         return;
     }
     if(path == "/stats" && method == "GET") {
@@ -631,12 +643,13 @@ void AdminServer::onConnection(bronx::BxSocket::ptr client) {
           << ",\"misses\":" << cMisses
           << ",\"ratio\":" << cRatio << "}";
         j << "}";
-        sendPlain(client, 200, j.str(), "application/json");
+        send(200, j.str(), "application/json");
         return;
     }
     if(path == "/metrics" && method == "GET") {
         auto cfg = m_gw ? m_gw->getConfig() : nullptr;
-        sendPlain(client, 200, metrics_text(GatewayMetrics::instance().snapshot(), cfg),
+        send(200, metrics_text(GatewayMetrics::instance().snapshot(), cfg)
+                    + (m_gw ? m_gw->tlsMetrics() : std::string{}),
                   "text/plain; version=0.0.4");
         return;
     }
@@ -733,48 +746,48 @@ void AdminServer::onConnection(bronx::BxSocket::ptr client) {
             }
         }
         j << "]}";
-        sendPlain(client, 200, j.str(), "application/json");
+        send(200, j.str(), "application/json");
         return;
     }
     if(path == "/reload" && method == "POST") {
         bool ok = m_gw->reload("");
-        sendPlain(client, ok ? 200 : 500, ok ? "reloaded\n" : "reload failed\n");
+        send(ok ? 200 : 500, ok ? "reloaded\n" : "reload failed\n");
         return;
     }
     if(path == "/maintenance" && method == "GET") {
         bool on = MaintGate::instance().on();
-        sendPlain(client, 200, std::string("{\"maintenance\":") + (on ? "true" : "false") + "}\n",
+        send(200, std::string("{\"maintenance\":") + (on ? "true" : "false") + "}\n",
                   "application/json");
         return;
     }
     if(path == "/maintenance/on" && method == "POST") {
         MaintGate::instance().set(true);
         BRONX_LOG_WARN(g_logger) << "maintenance mode ON";
-        sendPlain(client, 200, "maintenance on\n");
+        send(200, "maintenance on\n");
         return;
     }
     if(path == "/maintenance/off" && method == "POST") {
         MaintGate::instance().set(false);
         BRONX_LOG_WARN(g_logger) << "maintenance mode OFF";
-        sendPlain(client, 200, "maintenance off\n");
+        send(200, "maintenance off\n");
         return;
     }
     if(path == "/trace" && method == "GET") {
-        sendPlain(client, 200, traceStatusJson() + "\n", "application/json");
+        send(200, traceStatusJson() + "\n", "application/json");
         return;
     }
     if(path == "/trace/on" && method == "POST") {
         auto reply = traceOn(req->getQuery());
-        sendPlain(client, reply.status, reply.body);
+        send(reply.status, reply.body);
         return;
     }
     if(path == "/trace/off" && method == "POST") {
         TraceGate::instance().close();
         BRONX_LOG_WARN(g_logger) << "trace OFF";
-        sendPlain(client, 200, "trace off\n");
+        send(200, "trace off\n");
         return;
     }
-    sendPlain(client, 404, "Not Found\n");
+    send(404, "Not Found\n");
 }
 
 } // namespace gateway

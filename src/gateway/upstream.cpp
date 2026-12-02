@@ -37,6 +37,7 @@ static const char* fwdName(ForwardResult r) {
         case ForwardResult::REQUEST_TOO_LARGE: return "REQUEST_TOO_LARGE";
         case ForwardResult::EXPECT_FAIL:       return "EXPECT_FAIL";
         case ForwardResult::UPSTREAM_BUSY:     return "UPSTREAM_BUSY";
+        case ForwardResult::LOCAL_ERROR:       return "LOCAL_ERROR";
     }
     return "?";
 }
@@ -90,11 +91,12 @@ static bool resp_no_body(HttpMethod m, int s) {
 }
 
 static ForwardResult read_up_head(InBuf& ubuf,
-                                  const bronx::BxSocket::ptr& usock,
+                                  const UpstreamConn& conn,
                                   HttpRespParser::ptr& parser,
-                                  GwResponse::ptr& rsp,
+                                  GwResponse::ptr& rsp, bool head,
                                   uint64_t dueMs = 0,
                                   uint64_t recvMs = 0) {
+    const auto& usock = conn.sock;
     size_t headLen = 0;
     static constexpr size_t kMaxHead = 64 * 1024;
     while((headLen = ubuf.findHeaderEnd()) == 0) {
@@ -106,7 +108,7 @@ static ForwardResult read_up_head(InBuf& ubuf,
             if(wait == 0) return ForwardResult::UPSTREAM_TIMEOUT;
             usock->setRecvTimeout(wait);
         }
-        int rt = ubuf.fill(usock.get());
+        int rt = ubuf.fill(usock.get(), conn.tls.get());
         if(rt == 0) {
             return ForwardResult::BAD_RESPONSE;
         }
@@ -115,14 +117,14 @@ static ForwardResult read_up_head(InBuf& ubuf,
         }
     }
     if(headLen > kMaxHead) return ForwardResult::BAD_RESPONSE;
-    parser = std::make_shared<HttpRespParser>();
-    std::string headBuf(ubuf.peek(), headLen);
-    parser->execute(headBuf.c_str(), headLen);
-    if(parser->hasError() || !parser->isFinished()) {
+    parser = std::make_shared<HttpRespParser>(kMaxHead, head);
+    size_t used = parser->execute(ubuf.peek(), headLen);
+    ubuf.consume(used);
+    if(parser->error() == HttpParseError::RESOURCE) return ForwardResult::LOCAL_ERROR;
+    if(parser->hasError() || !parser->isFinished() || used != headLen) {
         return ForwardResult::BAD_RESPONSE;
     }
     rsp = parser->getData();
-    ubuf.consume(headLen);
     return ForwardResult::OK;
 }
 
@@ -172,7 +174,7 @@ static std::string join_prefix(const std::string& prefix, const std::string& pat
 }
 
 // 构造发往上游的请求头，含 M9 header rewrite, path strip/rewrite, XFF 注入
-static std::string build_req_head(ReqCtx& ctx,
+static GwRequest build_req_head(ReqCtx& ctx,
                                   const std::string& upstreamHost,
                                   uint32_t upstreamPort,
                                   const std::vector<bronx::ipban::Ip>& trusted) {
@@ -181,13 +183,13 @@ static std::string build_req_head(ReqCtx& ctx,
     const RouteRule* rule = route.rule.get();
 
     std::string clientIp;
-    std::string proto = "http";
+    std::string proto = ctx.connection() && ctx.connection()->tls() ? "https" : "http";
     std::string origHost = req->getHeader("Host");
     bool clientOk = loadClientAddr(ctx, trusted);
     if(clientOk) {
         clientIp = ctx.clientAddr().client.toString();
     }
-    if(clientOk && bronx::ipban::isTrustedProxy(ctx.clientAddr().peer, trusted)) {
+    if(proto == "http" && clientOk && bronx::ipban::isTrustedProxy(ctx.clientAddr().peer, trusted)) {
         std::string got = trim_ascii(req->getHeader("X-Forwarded-Proto"));
         if(strcasecmp(got.c_str(), "https") == 0) proto = "https";
         else if(strcasecmp(got.c_str(), "http") == 0) proto = "http";
@@ -211,7 +213,7 @@ static std::string build_req_head(ReqCtx& ctx,
         path = join_prefix(rule->rewritePrefix, path);
     }
     up.setPath(path);
-    up.setQuery(req->getQuery());
+    up.setQuery(req->getQuery(), req->hasQuery());
 
     // 透传头: 剥逐跳头 + 剥 XFF 类(客户端伪造的, 下面统一重写)
     HeaderList reqHeaders = eff_headers(req);
@@ -261,7 +263,7 @@ static std::string build_req_head(ReqCtx& ctx,
         up.delHeader("Transfer-Encoding");
     }
     up.setHeader("Connection", "keep-alive");
-    return up.dumpHead();
+    return up;
 }
 
 ForwardResult Upstream::forward(ReqCtx& ctx,
@@ -271,14 +273,16 @@ ForwardResult Upstream::forward(ReqCtx& ctx,
     auto conn = ctx.connection();
     auto& metrics = GatewayMetrics::instance();
 
-    bool hasReqBody = conn->req_body_framing() != BodyFraming::NONE;
+    bool hasReqBody = conn->req_body_framing() == BodyFraming::CHUNKED
+        || conn->req_clen_of() != 0;
     HeaderList reqHeaders = eff_headers(ctx.request());
     std::string expect = join_hdr_vals(reqHeaders, "Expect");
     if(!expect.empty() && !only_token(expect, "100-continue")) {
         return ForwardResult::EXPECT_FAIL;
     }
     bool sendContinue = hasReqBody && !expect.empty();
-    bool retry = !hasReqBody && can_retry(ctx.request()->getMethod());
+    bool retry = conn->req_body_framing() == BodyFraming::NONE
+        && can_retry(ctx.request()->getMethod());
     auto group = route.upstream;
     if(!group) {
         BRONX_LOG_WARN(g_logger) << "no upstream group for route: " << route.routeKey;
@@ -332,10 +336,11 @@ ForwardResult Upstream::forward(ReqCtx& ctx,
                 ret.mark = UpMark::FAIL;
                 count(ret);
                 return ForwardResult::UPSTREAM_TIMEOUT;
+            case AcqWhy::HANDSHAKE:
             case AcqWhy::CONNECT:
             case AcqWhy::NONE:
                 ret.mark = UpMark::FAIL;
-                ret.why = UpWhy::CONNECT;
+                ret.why = acquired.why == AcqWhy::HANDSHAKE ? UpWhy::HANDSHAKE : UpWhy::CONNECT;
                 count(ret);
                 return ForwardResult::CONNECT_FAIL;
         }
@@ -346,6 +351,7 @@ ForwardResult Upstream::forward(ReqCtx& ctx,
                   << " reused=" << (acquired.reused ? 1 : 0)
                   << " cost=" << (upMs() - begin) << "ms");
 
+    AcqGuard guard(*group, acquired);
     auto& usock = acquired.sock;
     auto arm = [&](uint64_t want) {
         uint64_t wait = cap(want);
@@ -370,28 +376,64 @@ ForwardResult Upstream::forward(ReqCtx& ctx,
                    UpRet{UpMark::FAIL, UpWhy::TIMEOUT});
     }
 
-    std::string head = build_req_head(ctx, upHost, upPort, trusted);
-    if(SendAll(usock, head.data(), head.size()) <= 0) {
-        if(acquired.reused && retry) {
-            uint64_t wait = cap(connectMs);
-            auto fresh = wait ? acquired.endpoint->pool->createFresh(wait) : nullptr;
+    auto up = build_req_head(ctx, upHost, upPort, trusted);
+    auto writer = std::make_unique<HttpWriter>(up);
+    std::string headLine;
+    size_t headSize = 0;
+    auto send = [&](const char* data, size_t len) {
+        if(!acquired.tls) return SendAll(usock, data, len);
+        auto due = dueMs ? BxTlsStream::TimePoint(std::chrono::milliseconds(dueMs))
+                         : BxTlsStream::TimePoint::max();
+        return SendAll(acquired.tls, data, len, due);
+    };
+    auto reconnect = [&] {
+        AcqWhy why = AcqWhy::DEADLINE;
+        if(auto wait = cap(connectMs)) {
+            auto fresh = acquired.endpoint->pool->connect(wait, dueMs, why);
             if(fresh) {
-                acquired.sock = fresh;
+                static_cast<UpstreamConn&>(acquired) = std::move(fresh);
                 acquired.reused = false;
-                usock = acquired.sock;
+            }
+        }
+        return why;
+    };
+    auto connect_failed = [&](AcqWhy why) {
+        auto mark = why == AcqWhy::BUSY || why == AcqWhy::DEADLINE ? UpMark::SKIP : UpMark::FAIL;
+        auto result = why == AcqWhy::BUSY ? ForwardResult::UPSTREAM_BUSY
+                    : why == AcqWhy::DEADLINE || why == AcqWhy::TIMEOUT
+                        ? ForwardResult::UPSTREAM_TIMEOUT : ForwardResult::CONNECT_FAIL;
+        return end(result, UpRet{mark, acqWhy(why)});
+    };
+    auto send_head = [&]() {
+        headSize = 0;
+        headLine.clear();
+        return SendHttp(*writer, [&](const char* data, size_t len) {
+            if(tag.on && headSize == 0) {
+                std::string_view part(data, len);
+                headLine.assign(part.substr(0, part.find('\r')));
+            }
+            headSize += len;
+            return send(data, len);
+        });
+    };
+    if(send_head() <= 0) {
+        if(writer->hasError()) return end(ForwardResult::LOCAL_ERROR, UpRet{});
+        if(acquired.reused && retry) {
+            auto why = reconnect();
+            if(why == AcqWhy::NONE) {
                 if(!arm(readMs)) {
                     return end(ForwardResult::UPSTREAM_TIMEOUT,
                                UpRet{UpMark::FAIL, UpWhy::TIMEOUT});
                 }
-                if(SendAll(usock, head.data(), head.size()) <= 0) {
+                writer = std::make_unique<HttpWriter>(up);
+                if(send_head() <= 0) {
+                    if(writer->hasError()) return end(ForwardResult::LOCAL_ERROR, UpRet{});
                     bool timeout = errno == ETIMEDOUT || (dueMs && leftMs(dueMs) == 0);
                     return end(timeout ? ForwardResult::UPSTREAM_TIMEOUT : ForwardResult::SEND_FAIL,
                                UpRet{UpMark::FAIL, timeout ? UpWhy::TIMEOUT : UpWhy::SEND});
                 }
             } else {
-                bool timeout = wait == 0 || errno == ETIMEDOUT;
-                return end(timeout ? ForwardResult::UPSTREAM_TIMEOUT : ForwardResult::CONNECT_FAIL,
-                           UpRet{UpMark::FAIL, timeout ? UpWhy::TIMEOUT : UpWhy::CONNECT});
+                return connect_failed(why);
             }
         } else {
             bool timeout = errno == ETIMEDOUT || (dueMs && leftMs(dueMs) == 0);
@@ -402,16 +444,14 @@ ForwardResult Upstream::forward(ReqCtx& ctx,
 
     // head 首行就是上游实际收到的请求行(剥/改前缀后的样子), 直接截出来最省事
     if(tag.on) {
-        size_t eol = head.find('\r');
-        GW_TRACE(tag, "up   req     " << head.substr(0, eol == std::string::npos ? 0 : eol)
-                      << " head=" << head.size() << "B"
+        GW_TRACE(tag, "up   req     " << headLine
+                      << " head=" << headSize << "B"
                       << " cost=" << (upMs() - begin) << "ms"
                       << (acquired.reused ? "" : " fresh_conn"));
     }
 
     if(sendContinue) {
-        static const char msg[] = "HTTP/1.1 100 Continue\r\n\r\n";
-        if(SendAll(conn->socket(), msg, sizeof(msg) - 1) <= 0) {
+        if(conn->sendContinue() <= 0) {
             writeFail(ctx);
             return end(ForwardResult::OK, UpRet{UpMark::SKIP, UpWhy::BAD_BODY});
         }
@@ -420,8 +460,6 @@ ForwardResult Upstream::forward(ReqCtx& ctx,
     // 流式推请求体
     auto reqBody = ctx.requestBody();
     BodyFraming reqFraming = conn->req_body_framing();
-    BodyFraming upstreamReqFraming =
-        reqFraming == BodyFraming::CHUNKED ? BodyFraming::CHUNKED : BodyFraming::CONTENT_LENGTH;
     if(reqBody) {
         std::string chunk;
         int n;
@@ -435,14 +473,9 @@ ForwardResult Upstream::forward(ReqCtx& ctx,
                 return end(ForwardResult::UPSTREAM_TIMEOUT,
                            UpRet{UpMark::FAIL, UpWhy::TIMEOUT});
             }
-            int sent;
-            if(upstreamReqFraming == BodyFraming::CHUNKED) {
-                std::string out = BodyEncoder::encodeChunk(upstreamReqFraming, chunk.data(), chunk.size());
-                sent = SendAll(usock, out.data(), out.size());
-            } else {
-                sent = SendAll(usock, chunk.data(), chunk.size());
-            }
+            int sent = SendHttpBody(*writer, chunk, send);
             if(sent <= 0) {
+                if(writer->hasError()) return end(ForwardResult::LOCAL_ERROR, UpRet{});
                 bool timeout = errno == ETIMEDOUT || (dueMs && leftMs(dueMs) == 0);
                 return end(timeout ? ForwardResult::UPSTREAM_TIMEOUT : ForwardResult::SEND_FAIL,
                            UpRet{UpMark::FAIL, timeout ? UpWhy::TIMEOUT : UpWhy::SEND});
@@ -452,22 +485,27 @@ ForwardResult Upstream::forward(ReqCtx& ctx,
         if(reqBody->hasError()) {
             ForwardResult out = reqBody->errorCode() == BodyReadError::TOO_LARGE
                 ? ForwardResult::REQUEST_TOO_LARGE : ForwardResult::BAD_REQUEST_BODY;
+            if(reqBody->errorCode() == BodyReadError::RESOURCE) out = ForwardResult::LOCAL_ERROR;
             return end(out, UpRet{UpMark::SKIP, UpWhy::BAD_BODY});
-        }
-        std::string tail = BodyEncoder::encodeEnd(upstreamReqFraming);
-        if(!tail.empty() && SendAll(usock, tail.data(), tail.size()) <= 0) {
-            bool timeout = errno == ETIMEDOUT || (dueMs && leftMs(dueMs) == 0);
-            return end(timeout ? ForwardResult::UPSTREAM_TIMEOUT : ForwardResult::SEND_FAIL,
-                       UpRet{UpMark::FAIL, timeout ? UpWhy::TIMEOUT : UpWhy::SEND});
         }
         if(bodyBlk) {
             GW_TRACE(tag, "up   reqbody " << bodyBytes << "B/" << bodyBlk << "blk"
                           << " framing=" << framingName(reqFraming)
-                          << "->" << framingName(upstreamReqFraming)
                           << " cost=" << (upMs() - bodyBegin) << "ms");
         }
     }
 
+    auto finish_req = [&]() {
+        return FinishHttp(*writer, send);
+    };
+    if(!finish_req()) {
+        if(writer->hasError()) return end(ForwardResult::LOCAL_ERROR, UpRet{});
+        bool timeout = GetFiberErrno() == ETIMEDOUT || (dueMs && leftMs(dueMs) == 0);
+        return end(timeout ? ForwardResult::UPSTREAM_TIMEOUT : ForwardResult::SEND_FAIL,
+                   UpRet{UpMark::FAIL, timeout ? UpWhy::TIMEOUT : UpWhy::SEND});
+    }
+
+    writer.reset();
     InBuf ubuf(4096);
     size_t headLen = 0;
     bool retriedRead = false;
@@ -481,27 +519,29 @@ ForwardResult Upstream::forward(ReqCtx& ctx,
             return end(ForwardResult::UPSTREAM_TIMEOUT,
                        UpRet{UpMark::FAIL, UpWhy::TIMEOUT});
         }
-        int rt = ubuf.fill(usock.get());
-        if(rt == 0) {
+        int rt = ubuf.fill(usock.get(), acquired.tls.get());
+        const bool peerGone = rt == 0 || (rt < 0 && acquired.tls &&
+            acquired.tls->error().why == TlsWhy::Truncated);
+        if(peerGone) {
             if(acquired.reused && retry && !retriedRead && ubuf.readable() == 0) {
-                uint64_t wait = cap(connectMs);
-                auto fresh = wait ? acquired.endpoint->pool->createFresh(wait) : nullptr;
-                if(fresh) {
-                    acquired.sock = fresh;
-                    acquired.reused = false;
+                auto why = reconnect();
+                if(why == AcqWhy::NONE) {
                     retriedRead = true;
-                    usock = acquired.sock;
                     if(!arm(readMs)) {
                         return end(ForwardResult::UPSTREAM_TIMEOUT,
                                    UpRet{UpMark::FAIL, UpWhy::TIMEOUT});
                     }
-                    if(SendAll(usock, head.data(), head.size()) <= 0) {
+                    writer = std::make_unique<HttpWriter>(up);
+                    if(send_head() <= 0 || !finish_req()) {
+                        if(writer->hasError()) return end(ForwardResult::LOCAL_ERROR, UpRet{});
                         bool timeout = errno == ETIMEDOUT || (dueMs && leftMs(dueMs) == 0);
                         return end(timeout ? ForwardResult::UPSTREAM_TIMEOUT : ForwardResult::SEND_FAIL,
                                    UpRet{UpMark::FAIL, timeout ? UpWhy::TIMEOUT : UpWhy::SEND});
                     }
+                    writer.reset();
                     continue;
                 }
+                return connect_failed(why);
             }
             return end(ForwardResult::BAD_RESPONSE,
                        UpRet{UpMark::FAIL, UpWhy::BAD_RESP});
@@ -524,8 +564,10 @@ ForwardResult Upstream::forward(ReqCtx& ctx,
             return end(ForwardResult::UPSTREAM_TIMEOUT,
                        UpRet{UpMark::FAIL, UpWhy::TIMEOUT});
         }
-        ForwardResult rr = read_up_head(ubuf, usock, rparser, rsp, dueMs, readMs);
+        ForwardResult rr = read_up_head(ubuf, acquired, rparser, rsp,
+            ctx.request()->getMethod() == HttpMethod::HEAD, dueMs, readMs);
         if(rr != ForwardResult::OK) {
+            if(rr == ForwardResult::LOCAL_ERROR) return end(rr, UpRet{});
             bool timeout = rr == ForwardResult::UPSTREAM_TIMEOUT
                 || (dueMs && leftMs(dueMs) == 0);
             return end(timeout ? ForwardResult::UPSTREAM_TIMEOUT : rr,
@@ -612,10 +654,10 @@ ForwardResult Upstream::forward(ReqCtx& ctx,
         outRsp->setHeader("Content-Length", std::to_string(upCL));
     } else if(upFraming == BodyFraming::NONE) {
         outRsp->delHeader("Transfer-Encoding");
-        if(ctx.request()->getMethod() == HttpMethod::HEAD) {
+        if(ctx.request()->getMethod() == HttpMethod::HEAD || rsp->getStatus() == 304) {
             // HEAD 不发送 body,但应保留上游对对应 GET 响应声明的 Content-Length。
             if(rsp->hasHeader("Content-Length")) {
-                outRsp->setHeader("Content-Length", rsp->getHeader("Content-Length"));
+                outRsp->setHeader("Content-Length", std::to_string(rparser->getContentLength()));
             } else {
                 outRsp->delHeader("Content-Length");
             }
@@ -646,41 +688,43 @@ ForwardResult Upstream::forward(ReqCtx& ctx,
     GW_TRACE(tag, "cli  rsp     " << outRsp->getStatus()
                   << " framing=" << framingName(clientFraming)
                   << " hdrs=" << outRsp->getHeaders().size());
-    BodyReader reader(upFraming, upCL, &ubuf, usock.get());
+    BodyReader reader(rparser, &ubuf, usock.get(), acquired.tls.get());
     std::string chunk;
     int n;
     uint64_t bodyBegin = upMs();
-    if(!resp_no_body(ctx.request()->getMethod(), rsp->getStatus())) {
-        while((n = reader.readChunk(chunk)) > 0) {
-            trace_body_blk(tag, chunk.size(), bodyBegin);
-            int sent = conn->sendStreamChunk(clientFraming, chunk, policy.writeMs);
-            if(sent <= 0) {
-                int error = GetFiberErrno();
-                trace_body_end(tag, bodyBegin, "client_write_fail");
-                writeFail(ctx);
-                if(watch) watch->finish(error == ETIMEDOUT ? SseEnd::WRITE_TIMEOUT
-                                                           : SseEnd::DOWNSTREAM);
-                finish(headRet, false);
-                return ForwardResult::OK;
-            }
-            if(watch) watch->firstBody();
-            chunk.clear();
+    bool bodyDeadline = false;
+    while(true) {
+        if(!sse && acquired.tls && !reader.isFinished() && !arm(readMs)) {
+            bodyDeadline = true;
+            break;
         }
-    } else {
-        while((n = reader.readChunk(chunk)) > 0) {
-            chunk.clear();
+        n = reader.readChunk(chunk);
+        if(n <= 0) break;
+        trace_body_blk(tag, chunk.size(), bodyBegin);
+        int sent = conn->sendStreamChunk(clientFraming, chunk, policy.writeMs);
+        if(sent <= 0) {
+            int error = GetFiberErrno();
+            trace_body_end(tag, bodyBegin, "client_write_fail");
+            writeFail(ctx);
+            if(watch) watch->finish(error == ETIMEDOUT ? SseEnd::WRITE_TIMEOUT
+                                                       : SseEnd::DOWNSTREAM);
+            finish(headRet, false);
+            return ForwardResult::OK;
         }
+        if(watch) watch->firstBody();
+        chunk.clear();
     }
 
     trace_body_end(tag, bodyBegin, reader.hasError() ? "body_error" : "ok");
 
     UpRet bodyRet = headRet;
     SseEnd streamEnd = SseEnd::NORMAL;
-    if(reader.hasError()) {
-        streamEnd = reader.ioError() == ETIMEDOUT ? SseEnd::READ_TIMEOUT : SseEnd::UPSTREAM;
+    if(bodyDeadline || reader.hasError()) {
+        bool timeout = bodyDeadline || reader.ioError() == ETIMEDOUT;
+        streamEnd = timeout ? SseEnd::READ_TIMEOUT : SseEnd::UPSTREAM;
         if(!counted) {
             bodyRet.mark = UpMark::FAIL;
-            bodyRet.why = UpWhy::BAD_BODY;
+            bodyRet.why = timeout ? UpWhy::TIMEOUT : UpWhy::BAD_BODY;
         }
     } else if((!watch || watch->reason() == SseEnd::NORMAL)
               && !conn->finishStream(clientFraming, policy.writeMs)) {
@@ -695,9 +739,14 @@ ForwardResult Upstream::forward(ReqCtx& ctx,
     //   3. 响应精确定界（CL/chunked/none，非 UNTIL_CLOSE——后者靠关连接定界，不可复用）
     //   4. body 读完后缓冲区已排空（无多余字节，否则下个响应会粘包/串包）
     bool reusable = streamEnd == SseEnd::NORMAL
+                 && reader.isFinished()
                  && !rsp->isClose()
                  && upFraming != BodyFraming::UNTIL_CLOSE
                  && ubuf.readable() == 0;
+    if(acquired.tls && streamEnd == SseEnd::NORMAL && reader.isFinished() && !reusable
+            && ubuf.readable() == 0) {
+        acquired.tls->closeNotify(std::chrono::steady_clock::now() + acquired.endpoint->pool->shutdownTimeout());
+    }
     finish(bodyRet, reusable);
     return ForwardResult::OK;
 }

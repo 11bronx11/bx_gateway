@@ -1,6 +1,6 @@
 # Bronx HTTP/1.1 子系统升级计划
 
-更新于 2026-12-01。源码以 `beta` 分支 `21a248b` 和本次核对的工作树为基线。Beast 迁移处于设计阶段，SSE 的明文实现和后续集成见第 12 节。[TLS 子系统升级计划](<Bronx TLS 子系统升级计划（2026-12-01）.md>) · [TLS 子系统详细设计](<Bronx TLS 子系统详细设计（2026-12-01）.md>)
+更新于 2026-12-01。设计以 `beta` 分支 `21a248b` 为基线。实施前基线为 `03d4850` 加当时工作树的 TLS 改动。迁移结果见第 13 节，SSE 见第 12 节。[TLS 子系统升级计划](<Bronx TLS 子系统升级计划（2026-12-01）.md>) · [TLS 子系统详细设计](<Bronx TLS 子系统详细设计（2026-12-01）.md>)
 
 ## 1. 目标与已经确定的方向
 
@@ -34,7 +34,7 @@
 
 ## 2. 当前实现与实际替换范围
 
-以下是已核对的现状，不是已经完成的修改。
+下表记录迁移前的源码状态和替换范围。
 
 | 位置 | 当前责任与接缝 | 本轮处理 |
 | --- | --- | --- |
@@ -337,15 +337,15 @@ cmake --build build-bx-tsan --target test_gw_connection test_gw_proxy --parallel
 
 ### 9.3 最终检查清单
 
-- [ ] 固定 Boost 版本；普通构建、sanitizer、fuzz 使用同一套依赖。
-- [ ] 所有产品 HTTP 入口和两个代理方向已替换，旧 gw_parser 无编译或运行依赖。
-- [ ] 头部完整交业务，body 流式且与头共享解析状态；gzip 保持内容编码语义。
-- [ ] 头完成、消息完成、升级、EOF、错误状态清楚，未消费字节不丢失。
-- [ ] 输出只编码一次，明确 finish；HEAD/1xx/204/304、HTTP/1.0、Expect、WS 已定向验证。
-- [ ] 错误响应、RespState、ReqCut、UpRet 与入池条件一致，没有重复响应/计数。
-- [ ] Bronx 调度、hook、上下文切换和内存分配体系保持原有实现；协议调用内部不 I/O/yield。
-- [ ] 第 11 节风格检查通过，未引入无关重命名、格式化或目录重组。
-- [ ] 交接清楚列出改动、实际执行结果、未跑项、依赖版本与剩余风险；没有以构建替代部署验证。
+- [x] 固定 Boost 版本；普通构建、sanitizer、fuzz 使用同一套依赖。
+- [x] 所有产品 HTTP 入口和两个代理方向已替换，旧 gw_parser 无编译或运行依赖。
+- [x] 头部完整交业务，body 流式且与头共享解析状态；gzip 保持内容编码语义。
+- [x] 头完成、消息完成、升级、EOF、错误状态清楚，未消费字节不丢失。
+- [x] 输出只编码一次，明确 finish；HEAD/1xx/204/304、HTTP/1.0、Expect、WS 已定向验证。
+- [x] 错误响应、RespState、ReqCut、UpRet 与入池条件一致，没有重复响应/计数。
+- [x] Bronx 调度、hook、上下文切换和内存分配体系保持原有实现；协议调用内部不 I/O/yield。
+- [x] 第 11 节风格检查通过，未引入无关重命名、格式化或目录重组。
+- [x] 第 13 节列出改动、实测结果、依赖版本和部署验证边界。
 
 ## 10. TLS、连接复用和性能
 
@@ -385,21 +385,75 @@ SSE 透明代理沿当前按块读取和写出的 HTTP 路径，识别带 body �
 | 取消与关闭 | 明文通过 reactor 新增的挂断事件槽监听完整挂断和错误。合法 TCP 写半关闭、排队的后续请求字节保留。RST、停机、寿命到期唤醒上游读取或本地发送队列。提交后的失败结束连接，正常完成才写 HTTP 终止帧。 |
 | 观测 | 上游首部打点与 `UpRet` 继续独立记账。SSE 记录建流数、活跃、首部与首段 body 耗时、持续时间和固定分类的结束原因。首段 body 可能是事件的一部分。长流占用连接及上游并发租约，重载后自然收尾。 |
 
-本地响应默认输出 `text/event-stream; charset=utf-8`、`Cache-Control: no-cache, no-transform`、`X-Accel-Buffering: no`。编码器只生成事件文本，HTTP 发送入口选分帧。业务 producer 自行决定事件内容和结束信号，Beast 迁移后用同一 HTTP writer，TLS 接入后走同一明文 Stream。[SSE 接口](src/gateway/include/sse.h) · [SSE 实现](src/gateway/sse.cpp)
+本地响应默认输出 `text/event-stream; charset=utf-8`、`Cache-Control: no-cache, no-transform`、`X-Accel-Buffering: no`。SSE 编码器生成事件文本，HTTP writer 负责分帧。业务 producer 决定事件内容和结束信号。TLS 接入后走同一明文 Stream。[SSE 接口](src/gateway/include/sse.h) · [SSE 实现](src/gateway/sse.cpp)
 
 明文回归验证本地编码、队列、心跳、分片首段交付、慢端写超时、半关闭、RST、读空闲、寿命到期及停机时释放上游。[定向回归](test/gateway/test_gw_sse.cpp)
 
 2026-12-01 的 Debug 构建直接运行 `test_gw_sse`（88 项）、`test_gw_proxy`、`test_gw_body`、`test_gw_boundary`、`test_gw_metrics`、`test_gw_reload_offload`、`test_iomanager_cancel` 与隔离真实进程 `test_api_gw_chain`（58 项），全部通过。独立 ASan/UBSan 构建运行 `test_gw_sse`、`test_gw_body` 和 `test_iomanager_cancel`，全部通过。
 
-Beast 迁移时按同一断言复跑 HTTP 分片和结束状态。TLS 接入后增加入站、上游和双端 HTTPS，验证长流取消、重载快照和慢端背压。外层代理禁缓冲及浏览器行为按部署单独验证。
+Beast 迁移后复跑了同一组 SSE 断言。入站、上游和双端 HTTPS 的长流取消、重载快照、慢端背压，以及外层代理和浏览器行为属于部署与 TLS 集成验证。
 
 ## 13. 证据边界与参考
 
-Beast 的调用链、协议接缝和依赖路径已核对。Boost 1.92 依赖锁定、产品切换和 Beast 测试仍属实施阶段。
+### 13.1 实施结果
 
-本会话此前在 `/tmp` 的独立样例验证了缓冲区解析/序列化、自定义 allocator 与内存 BIO 的可行性，使用系统 Boost 1.83、OpenSSL 3.0.13；它们不证明 Boost 1.92 与 Bronx 集成通过。上游 1.92 源码核查也不替代运行验证。
+| 阶段 | 实际结果 |
+| --- | --- |
+| P0 | 锁定完整 Boost 1.92.0 发布包。CMake 和独立 fuzz 共用同一前缀，指定系统 Boost 1.83 时配置失败。核对到 1.93 beta 有更严格的 Transfer-Encoding 解析，当前适配器仅接受单一 `chunked`。迁移前 8 个定向测试通过。 |
+| P1–P2 | 请求和响应分别持有同一 Beast parser 到消息完成。Beast 驱动正文分帧，适配器按原始字节执行头部和 trailer 预算。BodyReader 继续使用现有 InBuf 和 Bronx socket。 |
+| P3 | HttpWriter 负责完整响应和上下游的流式头、正文与结束。小响应仍可把头与正文合并发送。本地与代理 SSE 使用同一发送入口。 |
+| P4 | WebSocket 的 HTTP 握手、网关 admin、Hub HTTP 与 HTTP 探活均切换。代理重试建立新 writer，连接归还同时检查解析完成、最终写出和用户态残留。 |
+| P5 | 旧 Ragel/Mongrel 生成文件与手写正文分帧已移出产品构建。独立 fuzz 覆盖请求与响应的增量投喂、正文和 EOF，保留历史 seeds。 |
+| P6 | 验证结果见下节。 |
 
-参考：
+来源、SHA-256 与安装命令见[开发说明](docs/current/DEVELOPMENT.md)。编解码实现见 [http_parse.cpp](src/gateway/http_parse.cpp)、[http_write.cpp](src/gateway/http_write.cpp)。
+
+### 13.2 验证结果
+
+2026-12-01 在 Ubuntu AArch64、GCC 13.3.0 上执行。构建指定 `-DBRONX_BUILD_TESTS=ON`，按第 9 节直接运行二进制。
+
+| 构建或工具 | 实际结果 |
+| --- | --- |
+| 迁移前 Debug | `test_gw_parser`、`test_gw_body`、`test_gw_boundary`、`test_gw_connection`、`test_gw_proxy`、`test_gw_sse`、`test_api_gw_chain`、`test_ipban_resync` 均通过。 |
+| `build-bx-beast` Debug | 第 9.2 节列出的目标，加 `test_gw_sse` 和 `test_api_gw_stress`，共 19 个通过。 |
+| `build-bx-beast-release` Release | 同一组 19 个目标通过。首轮代理用例和 TSan 用例端口冲突，两个版本串行执行后通过。 |
+| `build-bx-beast-asan` | ASan/UBSan 已运行 parser、body、boundary、connection、proxy、SSE 共 6 个目标，均通过。 |
+| `build-bx-beast-tsan` | GCC TSan 在进入测试前报 `unexpected memory mapping`。最小空程序同样报错。 |
+| `build-bx-beast-tsan-clang` | 用 Clang 18 单独配置和构建。连接 54 项、代理 243 项通过。 |
+| 独立 fuzz | Clang 18、ASan/UBSan 执行 16 个 seeds。最终版本以 64 KiB 输入上限运行 400,319 次，进程正常退出。 |
+
+进程测试使用独立运行根、临时数据库和动态端口。提交范围为明文 HTTP。TLS 接入、Demo 与部署验证由对应的运行阶段负责。
+
+### 13.3 首版迁移对照（Release）
+
+使用隔离真实 `gw` 进程、2 个 I/O worker 和同机 loopback 上游。短响应在 4 条持久连接上发出 2,000 次请求。长正文传输 12 MiB 定长响应。慢 SSE 读取 8 MiB 事件流，每次读 8 KiB 后暂停 0.6 ms。CPU 取网关进程的用户态和内核态时间。分配取 `malloc`、`calloc`、`realloc` 调用数。另用 `strace` 采样 socket 收发次数，短响应采样为 80 次请求。
+
+| 场景 | 总耗时，旧版 → Beast | 首段延迟，旧版 → Beast | 网关 CPU，旧版 → Beast | 分配调用，旧版 → Beast | Socket 发送/接收，旧版 → Beast |
+| --- | --- | --- | --- | --- | --- |
+| 短响应 | 0.392 → 0.384 s（5,098 → 5,215 请求/s） | 0.634 → 0.633 ms（中位数） | 0.21 → 0.20 s | 136.4 → 154.7 次/请求 | 240/320 → 240/361 |
+| 12 MiB 正文 | 0.0103 → 0.0116 s | 1.537 → 0.433 ms | 0.01 → 0.02 s | 152 → 161 | 3144/3145 → 3079/3080 |
+| 8 MiB 慢 SSE | 1.029 → 1.000 s | 0.773 → 0.933 ms | 0.01 → 0.01 s | 4280 → 4407 | 4154/2109 → 4162/2109 |
+
+采样到的网关进程 RSS 峰值为约 10.76 → 10.94 MiB。另在临时优化构建的 `InBuf::fill` 中采样，同样负载下单个读缓冲区的峰值容量为 4 → 8 KiB，峰值可读数据为 4,096 → 4,098 B。Beast 保留未消费的分帧尾部后继续读入，读缓冲因容量按倍数增长扩至 8 KiB。每个 writer 持有两个 4 KiB 缓冲区，BodyReader 每次产出最多 4 KiB。短响应分配调用增加约 13%。时间数据来自单轮同机对照。
+
+### 13.4 缓冲和分配优化
+
+发送路径借用调用方持有的正文，同步推进当前块的写出。发送驱动在协程栈上提供 4 KiB 的序列化暂存区。Beast visitor 只复制编码结果，返回后才交给 socket。每个 writer 使用 1 KiB 的内联区域存放头字段，较大的头部继续使用标准堆。上游请求发送完成后释放 writer，重试时重新构造。读缓冲压紧后如仍有至少 2 KiB 的空间，就先在现有容量内补读。[序列化实现](src/gateway/http_write.cpp) · [发送驱动](src/gateway/include/io.h) · [读缓冲](src/gateway/buf.cpp)
+
+在相同的隔离明文场景下，使用 Release 构建交替跑了三轮前后对照，另外各抓取一轮 2,000 次短响应的分配栈。
+
+| 指标 | 优化前 | 优化后 |
+| --- | --- | --- |
+| 短响应平均分配调用 | 151.1 次/请求 | 133.3 次/请求 |
+| 短响应平均累计堆申请量 | 28.3 KiB/请求 | 13.1 KiB/请求 |
+| 单个 writer 的堆申请量 | 8,760 B | 1,664 B |
+| 单个读缓冲峰值容量 | 8 KiB | 4 KiB |
+
+12 MiB 定长正文和 8 MiB 慢速 SSE 均完整转发，64 KiB 协程栈下复跑同样场景通过。六次短响应采样各发 2,000 次请求，总耗时中位数为 0.470 → 0.435 s。慢速 SSE 的总耗时中位数为 0.906 → 0.873 s，首段延迟样本波动明显。
+
+Release 的 parser、body、boundary、connection、proxy、SSE、进程 chain 和 trace 共八项通过。ASan/UBSan 的 body、connection、proxy、SSE 共四项通过，Clang 18 TSan 的 connection、proxy 共两项通过。独立 fuzz 的 16 个 seeds 通过。
+
+### 13.5 参考
 
 - [Beast 1.92 源码](https://github.com/boostorg/beast/tree/boost-1.92.0)
 - [缓冲区解析](https://www.boost.org/doc/libs/1_92_0/libs/beast/doc/html/beast/using_http/buffer_oriented_parsing.html)

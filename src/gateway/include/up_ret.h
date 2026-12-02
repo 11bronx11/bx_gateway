@@ -14,11 +14,11 @@ enum class UpMark : uint8_t { OK, FAIL, SKIP, COUNT };
 
 enum class UpWhy : uint8_t {
     NONE, CONNECT, SEND, TIMEOUT, BAD_RESP, BAD_BODY,
-    STATUS, BUSY, OPEN, DOWN, DEADLINE, COUNT
+    STATUS, BUSY, OPEN, DOWN, DEADLINE, HANDSHAKE, COUNT
 };
 
 enum class AcqWhy : uint8_t {
-    NONE, BUSY, OPEN, DOWN, CONNECT, TIMEOUT, DEADLINE
+    NONE, BUSY, OPEN, DOWN, CONNECT, TIMEOUT, DEADLINE, HANDSHAKE
 };
 
 struct UpRet {
@@ -63,6 +63,7 @@ inline const char* upWhyName(UpWhy v) {
         case UpWhy::OPEN: return "open";
         case UpWhy::DOWN: return "down";
         case UpWhy::DEADLINE: return "deadline";
+        case UpWhy::HANDSHAKE: return "handshake";
         case UpWhy::COUNT: break;
     }
     return "none";
@@ -76,6 +77,7 @@ inline UpWhy acqWhy(AcqWhy v) {
         case AcqWhy::CONNECT: return UpWhy::CONNECT;
         case AcqWhy::TIMEOUT: return UpWhy::TIMEOUT;
         case AcqWhy::DEADLINE: return UpWhy::DEADLINE;
+        case AcqWhy::HANDSHAKE: return UpWhy::HANDSHAKE;
         case AcqWhy::NONE: break;
     }
     return UpWhy::NONE;

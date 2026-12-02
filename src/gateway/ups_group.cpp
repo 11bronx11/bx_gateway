@@ -2,13 +2,16 @@
 #include "endpoint.h"
 #include "net_socket.h"
 #include "str.h"
+#include "http_parse.h"
 #include "util.h"
+#include "io.h"
 #include <algorithm>
 #include <cerrno>
 #include <mutex>
 #include <sstream>
 #include <cstdlib>
 #include <limits>
+#include <optional>
 #include <unistd.h>
 
 namespace bronx {
@@ -69,14 +72,16 @@ LoadBalancer::ptr MakeLoadBalancer(const std::string& type) {
 // Endpoint
 Endpoint::Endpoint(const std::string& h, uint32_t p, uint32_t w,
                    const CircuitBreakerConfig& cbCfg, const ConnPoolConfig& poolCfg,
-                   uint32_t max)
+                   uint32_t max, TlsEndpoint tls, std::shared_ptr<TlsState> state, BxIpAddress::ptr addr)
     : host(h), port(p), weight(w)
     , maxInflight(std::min<uint32_t>(max, (uint32_t)std::numeric_limits<int32_t>::max()))
     , cb(std::make_shared<CircuitBreaker>(cbCfg))
 {
-    auto addr = bronx::BxAddress::ResolveOneIp(h);
-    if(addr) addr->setPort(p);
-    pool = std::make_shared<ConnectionPool>(addr ? addr : bronx::BxAddress::ptr{}, poolCfg);
+    if(!addr) {
+        addr = bronx::BxAddress::ResolveOneIp(h);
+        if(addr) addr->setPort(p);
+    }
+    pool = std::make_shared<ConnectionPool>(std::move(addr), poolCfg, std::move(tls), std::move(state));
 }
 
 bool Endpoint::tryHold() {
@@ -179,18 +184,18 @@ AcqConn UpstreamGroup::tryAcquire(uint64_t connectTimeoutMs, uint64_t dueMs) {
         bool halfOpen = (ep->cb->state() == CircuitBreaker::State::HALF_OPEN);
         bool fromPool = false;
         uint64_t begin = upMs();
-        errno = 0;
-        auto sock = halfOpen ? ep->pool->createFresh(wait)
-                             : ep->pool->acquire(wait, &fromPool);
-        if(!sock) {
-            bool timeout = errno == ETIMEDOUT || (dueMs && leftMs(dueMs) == 0);
-            UpRet ret{UpMark::FAIL, timeout ? UpWhy::TIMEOUT : UpWhy::CONNECT,
-                      0, upMs() - begin};
+        AcqWhy why = AcqWhy::NONE;
+        auto conn = halfOpen ? ep->pool->connect(wait, dueMs, why)
+                             : ep->pool->borrow(wait, dueMs, fromPool, why);
+        if(!conn) {
+            const bool local = why == AcqWhy::BUSY || why == AcqWhy::DEADLINE;
+            UpRet ret{local ? UpMark::SKIP : UpMark::FAIL, acqWhy(why), 0, upMs() - begin};
             if(ret.costMs >= ep->cb->config().slowMs) ret.slow = true;
-            ep->stat.add(ret);
+            if(local) ep->stat.reject(ret.why);
+            else ep->stat.add(ret);
             ep->cb->record(ret, turn);
             ep->dropHold();
-            last = timeout ? AcqWhy::TIMEOUT : AcqWhy::CONNECT;
+            last = why;
             candidates.erase(std::remove_if(candidates.begin(), candidates.end(),
                 [idx](const LbCand& c) { return c.index == idx; }),
                 candidates.end());
@@ -198,7 +203,7 @@ AcqConn UpstreamGroup::tryAcquire(uint64_t connectTimeoutMs, uint64_t dueMs) {
         }
         AcqConn out;
         out.endpoint = ep.get();
-        out.sock = std::move(sock);
+        static_cast<UpstreamConn&>(out) = std::move(conn);
         out.reused = fromPool;
         out.turn = turn;
         out.held = true;
@@ -220,7 +225,7 @@ void UpstreamGroup::mark(AcqConn& conn, UpRet ret) {
 void UpstreamGroup::release(AcqConn& conn, const UpRet& ret, bool reusable) {
     if(!conn.endpoint) return;
     mark(conn, ret);
-    conn.endpoint->pool->release(std::move(conn.sock), reusable);
+    conn.endpoint->pool->put(std::move(static_cast<UpstreamConn&>(conn)), reusable);
     if(conn.held) conn.endpoint->dropHold();
     conn.endpoint = nullptr;
     conn.held = false;
@@ -233,84 +238,67 @@ void UpstreamGroup::release(AcqConn& conn, bool healthy, bool reusable) {
     release(conn, ret, reusable);
 }
 
-static bool sendAll(const bronx::BxSocket::ptr& sock, const std::string& data,
-                    uint32_t timeoutMs) {
-    uint64_t deadline = bronx::GetCurrentMs() + timeoutMs;
-    size_t off = 0;
-    while(off < data.size()) {
-        int n = sock->send(data.data() + off, data.size() - off);
-        if(n < 0 && errno == EINTR) continue;
-        if(n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
-            if(bronx::GetCurrentMs() >= deadline) {
-                errno = ETIMEDOUT;
-                return false;
-            }
-            usleep(1000);
-            continue;
-        }
-        if(n <= 0) return false;
-        off += n;
+static std::optional<bool> check_ep_http(const Endpoint::ptr& ep, const HealthCheckConfig& cfg) {
+    const auto due = upMs() + cfg.timeoutMs;
+    AcqWhy why;
+    auto conn = ep->pool->connect(cfg.timeoutMs, due, why);
+    if(!conn) {
+        if(why == AcqWhy::BUSY) return std::nullopt;
+        return false;
     }
-    return true;
-}
-
-static int recv_some(const bronx::BxSocket::ptr& sock, char* buf, size_t len,
-                    uint32_t timeoutMs) {
-    uint64_t deadline = bronx::GetCurrentMs() + timeoutMs;
-    while(true) {
-        int n = sock->recv(buf, len);
-        if(n < 0 && errno == EINTR) continue;
-        if(n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
-            if(bronx::GetCurrentMs() >= deadline) {
-                errno = ETIMEDOUT;
-                return -1;
-            }
-            usleep(1000);
-            continue;
-        }
-        return n;
-    }
-}
-
-static bool check_ep_http(const Endpoint::ptr& ep, const HealthCheckConfig& cfg) {
-    auto addr = bronx::BxAddress::ResolveOneIp(ep->host);
-    if(!addr) return false;
-    addr->setPort(ep->port);
-    auto sock = bronx::BxSocket::MakeTcp(addr);
-    if(!sock || !sock->connect(addr, cfg.timeoutMs)) return false;
-    sock->setRecvTimeout(cfg.timeoutMs);
-    sock->setSendTimeout(cfg.timeoutMs);
-    std::ostringstream req;
-    req << "GET " << (cfg.path.empty() ? "/" : cfg.path) << " HTTP/1.1\r\n"
-        << "Host: " << host_port(ep->host, ep->port) << "\r\n"
-        << "Connection: close\r\n\r\n";
-    if(!sendAll(sock, req.str(), cfg.timeoutMs)) return false;
-    char buf[256];
+    auto& sock = conn.sock;
+    auto wait = leftMs(due);
+    if(!wait) return false;
+    sock->setRecvTimeout(wait);
+    sock->setSendTimeout(wait);
+    GwRequest req;
+    req.setPath(cfg.path.empty() ? "/" : cfg.path);
+    req.setHeader("Host", host_port(ep->host, ep->port));
+    req.setHeader("Connection", "close");
+    std::string wire = req.dumpHead();
+    auto send = conn.tls ? SendAll(conn.tls, wire.data(), wire.size(),
+                                    BxTlsStream::TimePoint(std::chrono::milliseconds(due)))
+                         : SendAll(sock, wire.data(), wire.size());
+    if(wire.empty() || send <= 0) return false;
+    constexpr size_t kMaxHead = 64 * 1024;
+    char buf[4096];
     std::string head;
-    while(head.find("\r\n") == std::string::npos && head.size() < 1024) {
-        int n = recv_some(sock, buf, sizeof(buf), cfg.timeoutMs);
+    size_t end;
+    while((end = head.find("\r\n\r\n")) == std::string::npos && head.size() < kMaxHead) {
+        wait = leftMs(due);
+        if(!wait) return false;
+        sock->setRecvTimeout(wait);
+        int n = conn.tls ? conn.tls->read(buf, sizeof(buf)) : sock->recv(buf, sizeof(buf));
         if(n <= 0) return false;
         head.append(buf, n);
     }
     int status = 0;
-    if(head.compare(0, 5, "HTTP/") == 0) {
-        auto sp = head.find(' ');
-        if(sp != std::string::npos && sp + 4 <= head.size()) {
-            status = atoi(head.c_str() + sp + 1);
+    if(end != std::string::npos && end + 4 <= kMaxHead) {
+        HttpRespParser parser(kMaxHead);
+        size_t used = parser.execute(head.data(), end + 4);
+        if(parser.isFinished() && !parser.hasError() && used == end + 4) {
+            status = parser.getData()->getStatus();
         }
     }
     ep->lastHealthStatus.store(status, std::memory_order_relaxed);
+    if(status && conn.tls) {
+        auto close = std::min(BxTlsStream::TimePoint(std::chrono::milliseconds(due)),
+                              std::chrono::steady_clock::now() + ep->pool->shutdownTimeout());
+        conn.tls->closeNotify(close);
+    }
     return status >= 200 && status < 400;
 }
 
 void UpstreamGroup::runHealthCheckOnce() {
-    if(!m_health.enabled) return;
+    if(!m_health.enabled || m_retired.load()) return;
     uint32_t healthyNeed = m_health.healthyThreshold ? m_health.healthyThreshold : 1;
     uint32_t unhealthyNeed = m_health.unhealthyThreshold ? m_health.unhealthyThreshold : 1;
     for(auto& ep : m_endpoints) {
         ep->healthChecks.fetch_add(1, std::memory_order_relaxed);
-        bool ok = check_ep_http(ep, m_health);
-        if(ok) {
+        if(m_retired.load()) return;
+        auto ok = check_ep_http(ep, m_health);
+        if(!ok.has_value() || m_retired.load()) continue;
+        if(*ok) {
             uint32_t s = ep->healthSuccesses.fetch_add(1, std::memory_order_relaxed) + 1;
             ep->healthFailures.store(0, std::memory_order_relaxed);
             if(s >= healthyNeed) {
@@ -325,6 +313,11 @@ void UpstreamGroup::runHealthCheckOnce() {
             }
         }
     }
+}
+
+void UpstreamGroup::retire() {
+    m_retired = true;
+    for(auto& ep : m_endpoints) ep->pool->retire();
 }
 
 } // namespace gateway

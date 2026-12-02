@@ -1,5 +1,6 @@
 #include "conn_pool.h"
 #include "io_hook.h"
+#include "fiber.h"
 #include <cerrno>
 #include <sys/socket.h>
 
@@ -29,69 +30,119 @@ static bool sock_reusable(const bronx::BxSocket::ptr& sock) {
     }
 }
 
-ConnectionPool::ConnectionPool(bronx::BxAddress::ptr addr, const ConnPoolConfig& cfg)
-    : m_addr(std::move(addr)), m_cfg(cfg) {}
+ConnectionPool::ConnectionPool(BxAddress::ptr addr, const ConnPoolConfig& cfg)
+    : ConnectionPool(std::move(addr), cfg, {}, {}) {}
 
-bronx::BxSocket::ptr ConnectionPool::acquire(uint64_t connectTimeoutMs, bool* fromPool) {
-    auto now = std::chrono::steady_clock::now();
-    {
-        std::lock_guard lk(m_mutex);
-        while(!m_idle.empty()) {
-            auto& e = m_idle.front();
-            auto idleMs = std::chrono::duration_cast<std::chrono::milliseconds>(
-                now - e.idleSince).count();
-            if((uint32_t)idleMs >= m_cfg.idleTimeoutMs) {
-                m_idle.pop_front();
-                continue;
-            }
-            auto sock = std::move(e.sock);
+ConnectionPool::ConnectionPool(BxAddress::ptr addr, const ConnPoolConfig& cfg,
+                               TlsEndpoint tls, std::shared_ptr<TlsState> state)
+    : m_addr(std::move(addr)), m_cfg(cfg), m_tls(std::move(tls)), m_state(std::move(state)) {
+    if(m_tls.profile && !m_state) m_state = std::make_shared<TlsState>();
+}
+
+BxSocket::ptr ConnectionPool::acquire(uint64_t wait, bool* fromPool) {
+    if(m_tls.profile) { SetFiberErrno(EINVAL); return {}; }
+    bool reused = false;
+    AcqWhy why;
+    auto conn = borrow(wait, 0, reused, why);
+    if(fromPool) *fromPool = reused;
+    return std::move(conn.sock);
+}
+
+BxSocket::ptr ConnectionPool::createFresh(uint64_t wait) {
+    if(m_tls.profile) { SetFiberErrno(EINVAL); return {}; }
+    AcqWhy why;
+    return connect(wait, 0, why).sock;
+}
+
+void ConnectionPool::release(BxSocket::ptr sock, bool reusable) {
+    put({std::move(sock), {}}, reusable);
+}
+
+UpstreamConn ConnectionPool::borrow(uint64_t wait, uint64_t due, bool& reused, AcqWhy& why) {
+    reused = false;
+    why = AcqWhy::NONE;
+    while(leftMs(due)) {
+        Entry entry;
+        {
+            std::lock_guard lk(m_mutex);
+            if(m_idle.empty()) break;
+            entry = std::move(m_idle.front());
             m_idle.pop_front();
-            if(!sock_reusable(sock)) {
-                continue;
-            }
-            if(fromPool) *fromPool = true;
-            return sock;
+        }
+        const auto idle = std::chrono::steady_clock::now() - entry.idleSince;
+        if(idle >= std::chrono::milliseconds(m_cfg.idleTimeoutMs)) continue;
+        auto& conn = entry.conn;
+        if(conn.tls ? !conn.tls->checkIdle() : !sock_reusable(conn.sock)) continue;
+        {
+            std::lock_guard lk(m_mutex);
+            if(m_retired) break;
+        }
+        reused = true;
+        if(conn.tls) m_state->poolHit();
+        return std::move(conn);
+    }
+    return connect(wait, due, why);
+}
+
+UpstreamConn ConnectionPool::connect(uint64_t wait, uint64_t due, AcqWhy& why) {
+    wait = std::min(wait, leftMs(due));
+    if(!wait) {
+        why = AcqWhy::DEADLINE;
+        SetFiberErrno(ETIMEDOUT);
+        return {};
+    }
+    why = AcqWhy::CONNECT;
+    if(!m_addr) return {};
+    auto sock = BxSocket::MakeTcp(m_addr);
+    if(!sock || !sock->connect(m_addr, wait)) {
+        if(GetFiberErrno() == ETIMEDOUT) why = AcqWhy::TIMEOUT;
+        return {};
+    }
+    if(m_state) {
+        sock = m_state->trackUpstream(std::move(sock));
+        if(!sock) {
+            why = AcqWhy::BUSY;
+            return {};
         }
     }
-    // 新建连接
-    if(fromPool) *fromPool = false;
-    if(!m_addr) {
-        return nullptr;
+    BxTlsStream::ptr tls;
+    if(m_tls.profile) {
+        auto ms = std::min(uint64_t(m_tls.timeout.count()), leftMs(due));
+        if(!ms) {
+            why = AcqWhy::DEADLINE;
+            SetFiberErrno(ETIMEDOUT);
+            return {};
+        }
+        tls = m_state->open(TlsDir::OUT, sock, m_tls.profile, m_tls.peer, m_tls.limit,
+                            std::chrono::steady_clock::now() + std::chrono::milliseconds(ms));
+        if(!tls) {
+            const int err = GetFiberErrno();
+            why = err == EBUSY || err == ECANCELED || err == ENOMEM ? AcqWhy::BUSY
+                : err == ETIMEDOUT ? AcqWhy::TIMEOUT : AcqWhy::HANDSHAKE;
+            return {};
+        }
     }
-    auto sock = bronx::BxSocket::MakeTcp(m_addr);
-    if(!sock) {
-        return nullptr;
-    }
-    if(!sock->connect(m_addr, connectTimeoutMs)) {
-        return nullptr;
-    }
-    return sock;
+    why = AcqWhy::NONE;
+    return {std::move(sock), std::move(tls)};
 }
 
-bronx::BxSocket::ptr ConnectionPool::createFresh(uint64_t connectTimeoutMs) {
-    if(!m_addr) {
-        return nullptr;
-    }
-    auto sock = bronx::BxSocket::MakeTcp(m_addr);
-    if(!sock) {
-        return nullptr;
-    }
-    if(!sock->connect(m_addr, connectTimeoutMs)) {
-        return nullptr;
-    }
-    return sock;
-}
+void ConnectionPool::put(UpstreamConn conn, bool reusable) {
+    if(!conn || bool(m_tls.profile) != bool(conn.tls) || !reusable) return;
+    if(conn.tls ? !conn.tls->checkIdle() : !sock_reusable(conn.sock)) return;
 
-void ConnectionPool::release(bronx::BxSocket::ptr sock, bool reusable) {
-    if(!sock || !reusable) return;  // 不可复用直接丢弃（BxSocket 析构时关闭）
-    if(!sock_reusable(sock)) {
-        return;
-    }
     std::lock_guard lk(m_mutex);
-    if(m_idle.size() >= m_cfg.maxIdle) {
-        return; // 超 max_idle，丢弃
+    if(!m_retired && m_idle.size() < m_cfg.maxIdle) {
+        m_idle.push_back({std::move(conn), std::chrono::steady_clock::now()});
     }
-    m_idle.push_back({std::move(sock), std::chrono::steady_clock::now()});
+}
+
+void ConnectionPool::retire() {
+    std::deque<Entry> old;
+    {
+        std::lock_guard lk(m_mutex);
+        m_retired = true;
+        old.swap(m_idle);
+    }
 }
 
 size_t ConnectionPool::idleCount() const {

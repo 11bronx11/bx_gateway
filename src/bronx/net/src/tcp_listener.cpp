@@ -147,7 +147,7 @@ void BxTcpServer::drain(uint64_t timeout_ms){
     //   idleTimeoutMs(120s)才超时,远超典型 SIGTERM 等待窗口。
     //   对正在处理请求的连接,close 触发 ECANCELED,协程检测写失败后自然退出,
     //   activeConn_ 计数随即归零。
-    closeAllConnections();
+    if(closeOnDrain()) closeAllConnections();
 
     if(activeConn_.load() == 0){
         return;

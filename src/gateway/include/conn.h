@@ -7,21 +7,26 @@
 #include "buf.h"
 #include "http_parse.h"
 #include "http_msg.h"
+#include "http_write.h"
 #include "body.h"
 #include "metrics.h"
 #include "trace.h"
 #include <memory>
 #include <string>
+#include <chrono>
 
 namespace bronx { 
 class BxSocket;
+class BxTlsStream;
 namespace gateway {
 
 class GatewayServer;
 
 class GatewayConnection {
 public:
-    GatewayConnection(std::shared_ptr<bronx::BxSocket> sock, GatewayServer* server);
+    GatewayConnection(std::shared_ptr<bronx::BxSocket> sock, GatewayServer* server,
+                      std::shared_ptr<BxTlsStream> tls = {},
+                      std::chrono::milliseconds shutdown = std::chrono::milliseconds(500));
 
     // 驱动连接生命周期:keep-alive 循环处理请求,直到关闭/出错/drain。
     // onConnection 调它,返回就代表这条连接结束了。
@@ -30,6 +35,9 @@ public:
     // -- 供 handler 使用的接口 --
     const GwRequest::ptr& request() const { return m_request; }
     std::shared_ptr<bronx::BxSocket> socket() const { return m_sock; }
+    const std::shared_ptr<BxTlsStream>& tls() const { return m_tls; }
+    std::chrono::milliseconds shutdownTimeout() const { return m_shutdown; }
+    int sendContinue();
     // 客户端 IP（供中间件记日志/限流用）
     std::string peerAddr() const;
     BodyFraming req_body_framing() const { return m_reqFraming; }
@@ -74,12 +82,16 @@ private:
     void maybe_trim_buf();
     // 回写一个简单错误响应(状态码 + 关闭连接)。
     void sendError(int status);
+    void handleError();
 
 private:
     std::shared_ptr<bronx::BxSocket> m_sock;
+    std::shared_ptr<BxTlsStream> m_tls;
+    std::chrono::milliseconds m_shutdown;
     GatewayServer*       m_server;
     InBuf          m_input;
     GwRequest::ptr       m_request;
+    std::unique_ptr<HttpWriter> m_writer;
     BodyReader::ptr  m_bodyReader;   // 当前请求的 body 读取器
     BodyFraming          m_reqFraming = BodyFraming::NONE;
     uint64_t             m_req_clen = 0;

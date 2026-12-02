@@ -11,6 +11,7 @@
 namespace bronx {
 
 class BxSocket;  // 前向声明(fill 用)
+class Stream;
 
 namespace gateway {
 
@@ -28,7 +29,7 @@ public:
     // 从 socket 读一批追加进来。
     // 返回 >0 读入字节数,=0 对端关闭,<0 出错,errno 是 ETIMEDOUT ECANCELED 之类。
     // 连接循环里反复调,直到头块完整或者 body 读够。
-    int fill(bronx::BxSocket* sock);
+    int fill(bronx::BxSocket* sock, bronx::Stream* stream = nullptr);
 
     // 消费(丢弃)前 n 字节(已解析/已转发的)。
     void consume(size_t n);
@@ -54,6 +55,7 @@ public:
     InBuf& operator=(const InBuf&) = delete;
 
 private:
+    void compact();
     void ensure_writable(size_t need);
 
 private:

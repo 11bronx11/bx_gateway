@@ -1661,6 +1661,24 @@ int main() {
         TEST_CHECK_MSG(hop.find("Proxy-Connection:") == std::string::npos, hop);
         TEST_CHECK_MSG(hop.find("X-Forwarded-For:") == std::string::npos, hop);
         TEST_CHECK_MSG(hop.find("\r\n\r\nok") != std::string::npos, hop);
+
+        std::string empty = badResp("HTTP/1.1 204 No Content\r\n\r\n", 0, 1000, GW_PORT + 28);
+        TEST_CHECK_MSG(empty.find(" 204 ") != std::string::npos
+                       && empty.find("Content-Length:") == empty.npos
+                       && empty.ends_with("\r\n\r\n"), empty);
+        std::string cached = badResp("HTTP/1.1 304 Not Modified\r\nContent-Length: 123\r\n\r\n",
+                                     0, 1000, GW_PORT + 28);
+        TEST_CHECK_MSG(cached.find(" 304 ") != std::string::npos
+                       && cached.find("Content-Length: 123") != cached.npos
+                       && cached.ends_with("\r\n\r\n"), cached);
+
+        const char compressed[] = "\x1f\x8b\x08\x00\x00\x00\x00\x00\x02\x03\x4b\x2a\xca\xcf\xab\xd0\xcd\x28\x29\x29\x00\x00\x70\x64\x93\x52\x0a\x00\x00\x00";
+        std::string payload(compressed, sizeof(compressed) - 1);
+        std::string gz = badResp("HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: "
+                                 + std::to_string(payload.size()) + "\r\n\r\n" + payload,
+                                 0, 1000, GW_PORT + 28);
+        TEST_CHECK_MSG(gz.find("Content-Encoding: gzip\r\n") != gz.npos
+                       && gz.ends_with("\r\n\r\n" + payload), "gzip bytes preserved");
     }
 
     {

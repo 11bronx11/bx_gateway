@@ -2,7 +2,6 @@
 
 // 网关里几个字符串和 header 文本小工具，纯函数不碰 socket 和 ctx。
 // 原先散在好几个 cpp 里逐字节抄了好多份，收到一处省得各处飘。
-// 注意 trim_ascii 只裁空白，http_parse 那个 trimOWS 更严还剥参数，是 TE 专用没并进来。
 
 #include "http_msg.h"   // HeaderList
 #include <string>

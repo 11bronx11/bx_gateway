@@ -16,8 +16,8 @@ Linux 上的 C++20 有栈协程网络框架，提供 HTTP/1.1 API 网关和独�
 从仓库根目录构建：
 
 ```bash
-cmake -S . -B build-bx -DCMAKE_BUILD_TYPE=Debug
+cmake -S . -DOPENSSL_ROOT_DIR="$HOME/.local/openssl-3.5.10" -B build-bx -DCMAKE_BUILD_TYPE=Debug
 cmake --build build-bx --parallel 4
 ```
 
-依赖、配置位置与独立 sanitizer 构建见开发说明。修改前遵守本地 `AGENTS.md` 的工程约束。
+构建使用固定版本的 OpenSSL。安装命令和校验值见 [TLS 实验环境](tls_test/README.md#openssl-依赖)。配置位置与独立 sanitizer 构建见开发说明。修改前遵守本地 `AGENTS.md` 的工程约束。

@@ -55,7 +55,11 @@ public:
     void setPath(const std::string& v) { m_path = v; }
 
     const std::string& getQuery() const { return m_query; }
-    void setQuery(const std::string& v) { m_query = v; }
+    void setQuery(const std::string& v, bool present = false) {
+        m_query = v;
+        m_hasQuery = present || !v.empty();
+    }
+    bool hasQuery() const { return m_hasQuery; }
 
     const std::string& getFragment() const { return m_fragment; }
     void setFragment(const std::string& v) { m_fragment = v; }
@@ -87,6 +91,7 @@ private:
     std::string m_methodRaw;
     std::string m_path;
     std::string m_query;
+    bool        m_hasQuery = false;
     std::string m_fragment;
     uint8_t     m_version = 0x11;   // 默认 HTTP/1.1
     bool        m_close = false;    // 默认 keep-alive(HTTP/1.1 语义)

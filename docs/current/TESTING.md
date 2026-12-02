@@ -7,7 +7,7 @@
 本项目没有注册 CTest 测试。构建 target 后直接运行构建树中的 executable：
 
 ```bash
-cmake -S . -B build-bx-tests -DCMAKE_BUILD_TYPE=Debug -DBRONX_BUILD_TESTS=ON
+cmake -S . -DOPENSSL_ROOT_DIR="$HOME/.local/openssl-3.5.10" -B build-bx-tests -DCMAKE_BUILD_TYPE=Debug -DBRONX_BUILD_TESTS=ON
 cmake --build build-bx-tests --target test_gw_proxy test_ipban_resync --parallel 4
 ./build-bx-tests/test/gateway/test_gw_proxy
 ./build-bx-tests/test/ipban/test_ipban_resync
@@ -21,6 +21,7 @@ cmake --build build-bx-tests --target test_gw_proxy test_ipban_resync --parallel
 | 调度与 reactor | `test_scheduler_basic`、`test_scheduler_stealing`、`test_scheduler_config`、`test_timer`、`test_iomanager_cancel` | [bronx](../../test/bronx/CMakeLists.txt) |
 | 生命周期、队列和 offload | `test_core_lifecycle`、`test_task_queue`、`test_fiber_sync_races`、`test_fiber_queue`、`test_offload_migration`、`test_iomanager_drain`、`test_cpu_pool` | [bronx](../../test/bronx/CMakeLists.txt) |
 | 应用、配置、网络和日志 | `test_app_lifecycle`、`test_app_shutdown`、`test_config_contracts`、`test_net_abstractions`、`test_log_defaults`、`test_log_json` | [bronx](../../test/bronx/CMakeLists.txt) |
+| 通用 TLS | `test_tls_fixture`、`test_tls`、`test_tls_stream`、`test_tls_system` | [TLS 实验环境](../../tls_test/README.md) |
 | HTTP 解析、body、连接和代理 | `test_gw_parser`、`test_gw_body`、`test_gw_connection`、`test_gw_proxy`、`test_gw_boundary` | [gateway](../../test/gateway/CMakeLists.txt) |
 | 网关治理与指标 | `test_gw_builtin`、`test_gw_core`、`test_gw_reload_offload`、`test_gw_metrics`、`test_gw_metrics_upstream` | [gateway](../../test/gateway/CMakeLists.txt) |
 | 动态封禁 | `test_ipban_proto`、`test_ipban_guard`、`test_ipban_resync`、`test_ipban_report`、`test_ipban_db`、`test_ipban_persist` | [ipban](../../test/ipban/CMakeLists.txt) |

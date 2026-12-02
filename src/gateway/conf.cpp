@@ -130,7 +130,8 @@ Router::ptr GatewayConfig::LoadRouterFromFile(const std::string& path) {
 
 // ── Round 2 全量加载 ────────────────────────────────────────────────────────
 
-static UpstreamRegistry::ptr parse_upstreams(const YAML::Node& node) {
+static UpstreamRegistry::ptr parse_upstreams(const YAML::Node& node, TlsConfig& config,
+                                                 const std::shared_ptr<TlsState>& tlsState) {
     auto reg = std::make_shared<UpstreamRegistry>();
     if(!node || !node.IsSequence()) return reg;
     for(const auto& u : node) {
@@ -255,6 +256,8 @@ static UpstreamRegistry::ptr parse_upstreams(const YAML::Node& node) {
                     }
                 }
                 if(host.empty()) continue;
+                auto tls = LoadTlsEndpoint(e, config, name + "/" + std::to_string(group->endpointCount()), host, port);
+                if(tls.profile) config.hasUpstreams = true;
                 auto addr = bronx::BxAddress::ResolveOneIp(host);
                 if(!addr) {
                     BRONX_LOG_WARN(g_logger) << "upstream[" << name
@@ -262,8 +265,9 @@ static UpstreamRegistry::ptr parse_upstreams(const YAML::Node& node) {
                                              << host << ":" << port;
                     continue;
                 }
+                addr->setPort(port);
                 group->addEndpoint(std::make_shared<Endpoint>(
-                    host, port, weight, cbCfg, poolCfg, maxInflight));
+                    host, port, weight, cbCfg, poolCfg, maxInflight, std::move(tls), tlsState, std::move(addr)));
             }
         }
         reg->add(group);
@@ -400,12 +404,15 @@ ConfigSnapshot::ptr GatewayConfig::BuildSnapshotFromYaml(const YAML::Node& root,
                                                         bronx::BxIoManager* iom,
                                                         std::shared_ptr<bronx::ipban::Guard> guard,
                                                         std::shared_ptr<bronx::ipban::Reporter> reporter,
-                                                        ipban::StaticPolicy* pending) {
+                                                        ipban::StaticPolicy* pending,
+                                                        std::shared_ptr<TlsState> tlsState) {
     auto snap = std::make_shared<ConfigSnapshot>();
     ipban::StaticPolicy policy;
     bool hasPolicy = false;
 
-    snap->upstreams = parse_upstreams(root["upstreams"]);
+    snap->tls = LoadTlsConfig(root);
+    if(!tlsState) tlsState = std::make_shared<TlsState>();
+    snap->upstreams = parse_upstreams(root["upstreams"], *snap->tls, tlsState);
     snap->router    = parse_router(root["routes"], *snap->upstreams);
 
     // rt_cache 段可覆盖全局默认 ARC 容量
@@ -605,28 +612,14 @@ ConfigSnapshot::ptr GatewayConfig::BuildSnapshotFromYaml(const YAML::Node& root,
 
     snap->chain = chain;
 
-    // iom 为 CpuPool 线程上 offload 构建时由调用方传入的目标 reactor;为空则退回
-    // Current()(启动路径在 reactor 协程上直接调时可取到)。post/addTimer 跨线程安全。
-    if(!iom) {
-        iom = bronx::BxIoManager::Current();
-    }
-    if(iom) {
-        for(const auto& kv : snap->upstreams->all()) {
-            auto group = kv.second;
-            const auto& hc = group->healthCheck();
-            if(!hc.enabled) continue;
-            uint32_t interval = hc.intervalMs ? hc.intervalMs : 5000;
-            iom->post([group]() {
-                group->runHealthCheckOnce();
-            });
-            snap->healthTimers.push_back(iom->addTimer(interval, [group]() {
-                group->runHealthCheckOnce();
-            }, true));
-        }
-    }
     if(hasPolicy) {
         if(pending) *pending = std::move(policy);
         else guard->applyStatic(std::move(policy));
+    }
+    if(!pending) {
+        auto* worker = iom ? iom : BxIoManager::Current();
+        snap->prepare(worker);
+        snap->activate(worker);
     }
     return snap;
 }

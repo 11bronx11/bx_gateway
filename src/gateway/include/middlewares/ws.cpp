@@ -8,9 +8,9 @@
 #include "http_parse.h"
 #include "log.h"
 #include "reactor.h"
-#include "io_hook.h"
 #include "fd_context.h"
 #include "io.h"
+#include "tls_tunnel.h"
 #include "hash.h"
 #include "metrics.h"
 #include "util.h"
@@ -20,7 +20,6 @@
 #include <chrono>
 #include <cstring>
 #include <sys/socket.h>
-#include <sys/eventfd.h>
 #include <strings.h>
 #include <unistd.h>
 
@@ -94,7 +93,7 @@ static std::string build_upgrade_req(ReqCtx& ctx,
                     ? HttpMethodToString(req->getMethod()) : req->getMethodRaw());
     up.setVersion(0x11);
     up.setPath(rewrite_path(ctx));
-    up.setQuery(req->getQuery());
+    up.setQuery(req->getQuery(), req->hasQuery());
 
     HeaderList headers = req->getHeaderList();
     if(headers.empty()) {
@@ -138,13 +137,14 @@ static std::string build_upgrade_req(ReqCtx& ctx,
     return up.dumpHead();
 }
 
-static bool read_resp_head(const bronx::BxSocket::ptr& sock,
+static bool read_resp_head(const UpstreamConn& conn,
                            uint64_t recvTimeoutMs,
                            uint64_t dueMs,
                            std::string& head,
                            std::string& extra) {
     // 走 hook recv:无数据时 armEvent(EV_IN)+yield,上游握手响应一到 epoll 精确唤醒,
     // 超时交给 SO_RCVTIMEO(setRecvTimeout)——不再 recv_f 裸探测 + usleep 主动轮询。
+    const auto& sock = conn.sock;
     sock->setRecvTimeout(recvTimeoutMs);
     std::string buf;
     buf.reserve(4096);
@@ -160,7 +160,7 @@ static bool read_resp_head(const bronx::BxSocket::ptr& sock,
             }
             sock->setRecvTimeout(wait);
         }
-        int rt = sock->recv(tmp, sizeof(tmp));
+        int rt = conn.tls ? conn.tls->read(tmp, sizeof(tmp)) : sock->recv(tmp, sizeof(tmp));
         if(rt > 0) {
             buf.append(tmp, (size_t)rt);
             continue;
@@ -169,6 +169,7 @@ static bool read_resp_head(const bronx::BxSocket::ptr& sock,
         return false;
     }
     headLen += 4;
+    if(headLen > 64 * 1024) return false;
     head.assign(buf.data(), headLen);
     if(buf.size() > headLen) {
         extra.assign(buf.data() + headLen, buf.size() - headLen);
@@ -178,12 +179,12 @@ static bool read_resp_head(const bronx::BxSocket::ptr& sock,
 
 static GwResponse::ptr parse_101(const std::string& head,
                                  const std::string& clientKey) {
-    auto parser = std::make_shared<HttpRespParser>();
-    parser->execute(head.c_str(), head.size());
-    if(parser->hasError() || !parser->isFinished()) {
+    HttpRespParser parser(64 * 1024);
+    size_t used = parser.execute(head.data(), head.size());
+    if(parser.hasError() || !parser.isDone() || used != head.size()) {
         return nullptr;
     }
-    auto rsp = parser->getData();
+    auto rsp = parser.getData();
     if(rsp->getStatus() != 101) {
         return nullptr;
     }
@@ -211,67 +212,26 @@ static GwResponse::ptr client_101(ReqCtx& ctx, const GwResponse::ptr& upstream) 
     return rsp;
 }
 
+struct TunnelEnd {
+    BxSocket::ptr sock;
+    TlsTunnel::ptr tls;
+};
+
 struct TunnelState {
     std::atomic<bool> closed{false};
-    std::atomic<bool> released{false};
     std::atomic<bool> writeFailed{false};
     std::atomic<bool> idle{false};
-    std::atomic<int> activePumps{2};
     std::atomic<int> end{0};
-    int doneFd = -1;
-    UpstreamGroup::ptr group;
-    Endpoint* endpoint = nullptr;
-    bronx::BxSocket::ptr client;
-    bronx::BxSocket::ptr upstream;
+    std::mutex mutex;
+    FiberCondition done;
+    int activePumps = 2;
+    BxTimer::ptr shutdownTimer;
+    std::chrono::milliseconds shutdownTimeout{500};
+    TunnelEnd client;
+    TunnelEnd upstream;
     uint64_t idleTimeoutMs = 60000;
+    std::atomic<uint64_t> toClient{0}, toUpstream{0};
 };
-
-class PumpWait {
-public:
-    PumpWait()
-        : m_fd(::eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK)) {
-        if(m_fd < 0) return;
-        auto ctx = bronx::FdMgr::GetInstance()->get(m_fd, true);
-        if(!ctx || ctx->isClose()) {
-            ::close(m_fd);
-            m_fd = -1;
-            return;
-        }
-        ctx->setHookNonblock(true);
-        ctx->setSysNonblock(true);
-        ctx->setUserNonblock(false);
-    }
-
-    ~PumpWait() {
-        if(m_fd >= 0) ::close(m_fd);
-    }
-
-    int fd() const { return m_fd; }
-
-    bool wait() const {
-        uint64_t n = 0;
-        while(true) {
-            ssize_t rt = ::read(m_fd, &n, sizeof(n));
-            if(rt == (ssize_t)sizeof(n)) return true;
-            if(rt < 0 && errno == EINTR) continue;
-            return false;
-        }
-    }
-
-private:
-    int m_fd = -1;
-};
-
-static void wake_pump(int fd) {
-    if(fd < 0) return;
-    uint64_t one = 1;
-    while(true) {
-        ssize_t n = write_f(fd, &one, sizeof(one));
-        if(n == (ssize_t)sizeof(one)) return;
-        if(n < 0 && errno == EINTR) continue;
-        return;
-    }
-}
 
 static void set_end(const std::shared_ptr<TunnelState>& st, int end) {
     int open = 0;
@@ -289,87 +249,95 @@ static const char* end_name(int end) {
 }
 
 static void close_tunnel(const std::shared_ptr<TunnelState>& st) {
-    bool expected = false;
-    if(st->closed.compare_exchange_strong(expected, true)) {
-        if(st->client && st->client->getSocket() >= 0) {
-            ::shutdown(st->client->getSocket(), SHUT_RDWR);
-        }
-        if(st->upstream && st->upstream->getSocket() >= 0) {
-            ::shutdown(st->upstream->getSocket(), SHUT_RDWR);
-        }
+    if(st->closed.exchange(true)) return;
+    for(auto* end : {&st->client, &st->upstream}) {
+        if(end->tls) end->tls->cancel();
+        else end->sock->close();
     }
 }
 
-static void half_close_wr(const bronx::BxSocket::ptr& sock) {
-    if(sock && sock->getSocket() >= 0) {
-        ::shutdown(sock->getSocket(), SHUT_WR);
+static bool send_tunnel(const TunnelEnd& to, const char* buf, size_t len,
+                        std::chrono::steady_clock::time_point due) {
+    if(!to.tls) return SendAll(to.sock, buf, len) > 0;
+    for(size_t off = 0; off < len;) {
+        int n = to.tls->write(buf + off, len - off, due);
+        if(n <= 0) return false;
+        off += n;
     }
+    return true;
 }
 
-static void release_tunnel(const std::shared_ptr<TunnelState>& st) {
-    bool expected = false;
-    if(st->released.compare_exchange_strong(expected, true)) {
-        if(st->endpoint) st->endpoint->dropHold();
-    }
-}
-
-static void finish_pump(const std::shared_ptr<TunnelState>& st, bool fatal) {
-    if(fatal) {
-        close_tunnel(st);
-    }
-    int left = st->activePumps.fetch_sub(1) - 1;
-    if(left == 0) {
-        release_tunnel(st);
-        if(st->client) st->client->close();
-        if(st->upstream) st->upstream->close();
-        wake_pump(st->doneFd);
-    }
-}
-
-static void pump_tunnel(const bronx::BxSocket::ptr& from,
-                       const bronx::BxSocket::ptr& to,
-                       const std::shared_ptr<TunnelState>& st) {
+static void pump_tunnel(const TunnelEnd& from, const TunnelEnd& to,
+                        std::string_view pre, const std::shared_ptr<TunnelState>& st,
+                        std::atomic<uint64_t>& bytes) {
     char buf[16 * 1024];
-    bool fatal = false;
-    auto idleTimeout = std::chrono::milliseconds(st->idleTimeoutMs);
-    auto idleDeadline = std::chrono::steady_clock::now() + idleTimeout;
-    while(!st->closed.load(std::memory_order_relaxed)) {
-        errno = 0;
-        int n = from->recv(buf, sizeof(buf));
-        if(n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINPROGRESS)) {
-            if(std::chrono::steady_clock::now() >= idleDeadline) {
-                st->idle.store(true);
-                set_end(st, 2);
+    auto idle = std::chrono::milliseconds(st->idleTimeoutMs);
+    auto due = std::chrono::steady_clock::now() + idle;
+    bool clean = false;
+    try {
+        while(!st->closed) {
+            const char* data = pre.empty() ? buf : pre.data();
+            int n = !pre.empty() ? int(pre.size())
+                  : from.tls ? from.tls->read(buf, sizeof(buf), due)
+                             : from.sock->recv(buf, sizeof(buf));
+            if(n < 0) {
+                const int error = GetFiberErrno();
+                if((error == EINTR || error == EAGAIN || error == EWOULDBLOCK)
+                        && std::chrono::steady_clock::now() < due) {
+                    if(error != EINTR) usleep(1000);
+                    continue;
+                }
+                if(error == ETIMEDOUT || std::chrono::steady_clock::now() >= due) {
+                    st->idle = true;
+                    set_end(st, 2);
+                } else set_end(st, 3);
                 break;
             }
-            usleep(1000);
-            continue;
-        }
-        if(n <= 0) {
-            if(n < 0 && errno == ETIMEDOUT) st->idle.store(true);
-            set_end(st, n == 0 ? 1 : (errno == ETIMEDOUT ? 2 : 3));
-            if(n < 0 && errno != ECANCELED && errno != EBADF) {
-                BRONX_LOG_WARN(g_logger) << "ws tunnel pump end n=" << n
-                                         << " errno=" << errno
-                                         << " errstr=" << strerror(errno);
-                fatal = errno != ETIMEDOUT;
+            if(!n) {
+                clean = true;
+                set_end(st, 1);
+                break;
             }
-            break;
+            pre = {};
+            due = std::chrono::steady_clock::now() + idle;
+            if(!send_tunnel(to, data, n, due)) {
+                st->writeFailed = true;
+                set_end(st, 4);
+                break;
+            }
+            bytes += n;
         }
-        idleDeadline = std::chrono::steady_clock::now() + idleTimeout;
-        if(SendAll(to, buf, (size_t)n) <= 0) {
-            st->writeFailed.store(true);
-            set_end(st, 4);
-            BRONX_LOG_WARN(g_logger) << "ws tunnel pump send failed errno="
-                                     << errno << " errstr=" << strerror(errno);
-            fatal = errno != EPIPE && errno != ECONNRESET && errno != ECANCELED;
-            break;
+        if(clean && !st->closed) {
+            auto shutdown = std::chrono::steady_clock::now() + st->shutdownTimeout;
+            if(from.tls || to.tls) {
+                std::lock_guard lock(st->mutex);
+                if(!st->shutdownTimer) {
+                    auto weak = std::weak_ptr<TunnelState>(st);
+                    st->shutdownTimer = BxIoManager::Current()->addTimer(st->shutdownTimeout.count(), [weak] {
+                        if(auto state = weak.lock()) close_tunnel(state);
+                    });
+                }
+            }
+            if(to.tls) {
+                clean = to.tls->closeWrite(shutdown);
+            } else {
+                const auto fd = to.sock->getSocket();
+                if(auto ctx = FdMgr::GetInstance()->get(fd)) {
+                    std::lock_guard lock(ctx->eventMutex());
+                    if(!ctx->isClose() && to.sock->getSocket() == fd) ::shutdown(fd, SHUT_WR);
+                }
+            }
         }
+    } catch(const std::exception&) {
+        clean = false;
+        set_end(st, 3);
     }
-    if(!fatal) {
-        half_close_wr(to);
+    if(!clean) close_tunnel(st);
+    {
+        std::lock_guard lock(st->mutex);
+        --st->activePumps;
+        st->done.notify_all();
     }
-    finish_pump(st, fatal);
 }
 
 static void tunnel(ReqCtx& ctx, uint64_t connectTimeoutMs, uint64_t recvTimeoutMs) {
@@ -418,6 +386,7 @@ static void tunnel(ReqCtx& ctx, uint64_t connectTimeoutMs, uint64_t recvTimeoutM
             case AcqWhy::TIMEOUT:
                 ret.mark = UpMark::FAIL;
                 break;
+            case AcqWhy::HANDSHAKE:
             case AcqWhy::CONNECT:
             case AcqWhy::NONE:
                 ret.mark = UpMark::FAIL;
@@ -433,6 +402,7 @@ static void tunnel(ReqCtx& ctx, uint64_t connectTimeoutMs, uint64_t recvTimeoutM
         reply(ctx, status);
         return;
     }
+    AcqGuard guard(*group, acquired);
     uint64_t wait = cap(headMs);
     if(wait == 0) {
         group->release(acquired, UpRet{UpMark::FAIL, UpWhy::TIMEOUT});
@@ -452,7 +422,16 @@ static void tunnel(ReqCtx& ctx, uint64_t connectTimeoutMs, uint64_t recvTimeoutM
     };
 
     std::string reqHead = build_upgrade_req(ctx, acquired.endpoint->host, acquired.endpoint->port);
-    if(SendAll(acquired.sock, reqHead.data(), reqHead.size()) <= 0) {
+    if(reqHead.empty()) {
+        release(UpRet{});
+        reply(ctx, 500);
+        return;
+    }
+    auto headDue = dueMs ? BxTlsStream::TimePoint(std::chrono::milliseconds(dueMs))
+                         : BxTlsStream::TimePoint::max();
+    int sent = acquired.tls ? SendAll(acquired.tls, reqHead.data(), reqHead.size(), headDue)
+                            : SendAll(acquired.sock, reqHead.data(), reqHead.size());
+    if(sent <= 0) {
         BRONX_LOG_WARN(g_logger) << "ws tunnel send upstream handshake failed endpoint="
                                  << acquired.endpoint->host << ":" << acquired.endpoint->port
                                  << " errno=" << errno << " errstr=" << strerror(errno);
@@ -465,7 +444,7 @@ static void tunnel(ReqCtx& ctx, uint64_t connectTimeoutMs, uint64_t recvTimeoutM
     std::string rspHead;
     std::string extra;
     wait = cap(headMs);
-    if(wait == 0 || !read_resp_head(acquired.sock, wait, dueMs, rspHead, extra)) {
+    if(wait == 0 || !read_resp_head(acquired, wait, dueMs, rspHead, extra)) {
         BRONX_LOG_WARN(g_logger) << "ws tunnel read upstream handshake failed endpoint="
                                  << acquired.endpoint->host << ":" << acquired.endpoint->port
                                  << " errno=" << errno << " errstr=" << strerror(errno);
@@ -490,7 +469,12 @@ static void tunnel(ReqCtx& ctx, uint64_t connectTimeoutMs, uint64_t recvTimeoutM
     auto rsp = client_101(ctx, upstreamRsp);
     ctx.setResponse(rsp);
     std::string outHead = rsp->dumpHead();
-    if(SendAll(client, outHead.data(), outHead.size()) <= 0) {
+    if(outHead.empty()) {
+        release(headRet);
+        reply(ctx, 500);
+        return;
+    }
+    if(ctx.connection()->sendBodyChunk(outHead.data(), outHead.size()) <= 0) {
         writeFail(ctx);
         group->release(acquired, headRet, false);
         return;
@@ -501,73 +485,50 @@ static void tunnel(ReqCtx& ctx, uint64_t connectTimeoutMs, uint64_t recvTimeoutM
     ctx.commitResp(RespState::TUNNEL, 101, bronx::GetCurrentMs());
     auto& metrics = GatewayMetrics::instance();
     uint64_t wsStart = bronx::GetCurrentMs();
-    metrics.wsOpen();
-    auto finishWs = [&]() {
-        uint64_t now = bronx::GetCurrentMs();
-        uint64_t duration = now >= wsStart ? now - wsStart : 0;
-        metrics.recordWsDuration(duration);
-        metrics.wsClose();
-        BRONX_LOG_INFO(g_logger) << "ws tunnel close reason=write duration_ms=" << duration;
-    };
-
-    if(!extra.empty() && SendAll(client, extra.data(), extra.size()) <= 0) {
-        writeFail(ctx);
-        group->release(acquired, headRet, false);
-        finishWs();
-        return;
-    }
-
-    // 头解析用 InBuf 可能一次 recv 多读到 101 后的首帧。
-    // 升级成功后这些字节已经属于 WS 数据流,必须先交给上游再进入读泵。
-    std::string clientBuffered = ctx.connection()->takeBufferedInput();
-    if(!clientBuffered.empty() &&
-            SendAll(acquired.sock, clientBuffered.data(), clientBuffered.size()) <= 0) {
-        BRONX_LOG_WARN(g_logger) << "ws buffered client bytes send failed len="
-                                 << clientBuffered.size();
-        writeFail(ctx);
-        group->release(acquired, headRet, false);
-        finishWs();
-        return;
-    }
-
+    auto pre = ctx.connection()->takeBufferedInput();
     auto st = std::make_shared<TunnelState>();
-    st->group = group;
-    st->endpoint = acquired.endpoint;
-    st->client = client;
-    st->upstream = acquired.sock;
+    st->client.sock = client;
+    st->upstream.sock = acquired.sock;
     st->idleTimeoutMs = recvTimeoutMs;
-    acquired.sock.reset();
-    acquired.endpoint = nullptr;
-
-    PumpWait done;
-    if(done.fd() < 0) {
-        set_end(st, 3);
-        close_tunnel(st);
-        release_tunnel(st);
-        writeFail(ctx);
-        finishWs();
-        return;
+    auto down = ctx.connection()->tls();
+    if(down) st->shutdownTimeout = ctx.connection()->shutdownTimeout();
+    if(acquired.tls) {
+        auto timeout = acquired.endpoint->pool->shutdownTimeout();
+        st->shutdownTimeout = down ? std::min(timeout, st->shutdownTimeout) : timeout;
     }
-    st->doneFd = done.fd();
-
-    st->client->setRecvTimeout((int64_t)recvTimeoutMs);
-    st->client->setSendTimeout((int64_t)recvTimeoutMs);
-    st->upstream->setRecvTimeout((int64_t)recvTimeoutMs);
-    st->upstream->setSendTimeout((int64_t)recvTimeoutMs);
-
-    bronx::BxIoManager* iom = bronx::BxIoManager::Current();
-    if(iom) {
-        iom->post([st]() {
-            pump_tunnel(st->upstream, st->client, st);
-        });
+    for(auto* end : {&st->client, &st->upstream}) {
+        end->sock->setRecvTimeout((int64_t)recvTimeoutMs);
+        end->sock->setSendTimeout((int64_t)recvTimeoutMs);
+    }
+    auto iom = BxIoManager::Current();
+    bool posted = false;
+    metrics.wsOpen();
+    try {
+        if(down) st->client.tls = TlsTunnel::Start(client, down);
+        if(acquired.tls) st->upstream.tls = TlsTunnel::Start(acquired.sock, acquired.tls);
+        if(iom && (!down || st->client.tls) && (!acquired.tls || st->upstream.tls)) {
+            posted = iom->post([st, extra = std::move(extra)] {
+                pump_tunnel(st->upstream, st->client, extra, st, st->toClient);
+            });
+        }
+    } catch(const std::bad_alloc&) {
+        set_end(st, 3);
+    }
+    if(posted) {
+        pump_tunnel(st->client, st->upstream, pre, st, st->toUpstream);
+        {
+            std::unique_lock lock(st->mutex);
+            st->done.wait(lock, [&] { return st->activePumps == 0; });
+        }
     } else {
-        st->activePumps.store(1);
-    }
-    pump_tunnel(st->client, st->upstream, st);
-    if(st->activePumps.load() > 0 && !done.wait()) {
+        st->writeFailed = true;
         set_end(st, 3);
-        close_tunnel(st);
     }
+    if(st->shutdownTimer) st->shutdownTimer->cancel();
+    close_tunnel(st);
+    if(st->client.tls) st->client.tls->join();
+    if(st->upstream.tls) st->upstream.tls->join();
+    group->release(acquired, headRet, false);
     if(st->writeFailed.load()) {
         writeFail(ctx);
     }
@@ -578,6 +539,7 @@ static void tunnel(ReqCtx& ctx, uint64_t connectTimeoutMs, uint64_t recvTimeoutM
     const char* why = st->writeFailed.load() ? "write"
                     : st->idle.load() ? "idle" : end_name(st->end.load());
     BRONX_LOG_INFO(g_logger) << "ws tunnel close reason=" << why
+                             << " to_client=" << st->toClient << " to_upstream=" << st->toUpstream
                              << " duration_ms=" << duration;
 }
 

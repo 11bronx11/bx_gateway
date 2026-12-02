@@ -9,6 +9,7 @@
 #include "trace.h"
 #include "util.h"
 #include <chrono>
+#include <stdexcept>
 #include <netinet/in.h>
 
 namespace bronx {
@@ -31,8 +32,11 @@ static bool resp_no_body(const GwRequest::ptr& req, int status) {
         || status == 304;
 }
 
-GatewayConnection::GatewayConnection(std::shared_ptr<bronx::BxSocket> sock, GatewayServer* server)
+GatewayConnection::GatewayConnection(std::shared_ptr<bronx::BxSocket> sock, GatewayServer* server,
+                                     BxTlsStream::ptr tls, std::chrono::milliseconds shutdown)
     : m_sock(std::move(sock))
+    , m_tls(std::move(tls))
+    , m_shutdown(shutdown)
     , m_server(server)
     , m_input(4096) {}
 
@@ -68,6 +72,7 @@ void GatewayConnection::process() {
         m_sock->setRecvTimeout(m_req_count == 0 ? opts.headerTimeoutMs : opts.idleTimeoutMs);
         m_request.reset();
         m_bodyReader.reset();
+        m_writer.reset();
         m_responded = false;
         m_writeFailed = false;
         m_lastStatus = 0;
@@ -76,7 +81,14 @@ void GatewayConnection::process() {
         m_trace.reset(m_req_count + 1);
         auto reqStart = std::chrono::steady_clock::now();
 
-        int rt = read_req_head();
+        int rt = -1;
+        bool failed = false;
+        try {
+            rt = read_req_head();
+        } catch(const std::exception&) {
+            failed = true;
+        }
+        if(failed) handleError();
         if(rt <= 0) {
             if(rt < 0 && (m_lastStatus != 0 || m_cut != ReqCut::NONE)) {
                 uint64_t us = std::chrono::duration_cast<std::chrono::microseconds>(
@@ -91,19 +103,24 @@ void GatewayConnection::process() {
 
         // 交给 handler
         const auto& handler = m_server->requestHandler();
-        if(handler) {
-            handler(*this);
-        } else {
-            auto rsp = std::make_shared<GwResponse>();
-            rsp->setStatus(200);
-            sendResponse(rsp, "");
+        try {
+            if(handler) {
+                handler(*this);
+            } else {
+                auto rsp = std::make_shared<GwResponse>();
+                rsp->setStatus(200);
+                sendResponse(rsp, "");
+            }
+        } catch(const std::exception&) {
+            failed = true;
         }
+        if(failed) handleError();
 
         bool stop = false;
-        if(m_bodyReader && m_bodyReader->hasError() && !m_responded) {
-            bool large = m_bodyReader->errorCode() == BodyReadError::TOO_LARGE;
-            m_cut = large ? ReqCut::BODY_TOO_LARGE : ReqCut::BAD_BODY;
-            sendError(large ? 413 : 400);
+        if(m_bodyReader && m_bodyReader->hasError() && !m_responded && !m_writeFailed) {
+            int status = req_body_err_status();
+            m_cut = status == 413 ? ReqCut::BODY_TOO_LARGE : ReqCut::BAD_BODY;
+            sendError(status);
             stop = true;
         }
 
@@ -117,6 +134,17 @@ void GatewayConnection::process() {
 
         uint64_t us = std::chrono::duration_cast<std::chrono::microseconds>(
             std::chrono::steady_clock::now() - reqStart).count();
+
+        // 只有准备复用连接时才排空未读的正文。
+        stop = stop || m_writeFailed || (m_writer && !m_writer->isDone())
+            || !opts.keepAlive || m_request->isClose() || m_server->isDraining()
+            || m_req_count >= opts.maxKeepAliveRequests;
+        if(!stop && !drain_req_body()) {
+            int status = req_body_err_status();
+            if(status) m_cut = status == 413 ? ReqCut::BODY_TOO_LARGE : ReqCut::BAD_BODY;
+            stop = true;
+        }
+
         ReqResult result = m_writeFailed ? ReqResult::WRITE_FAIL
             : (m_cut != ReqCut::NONE ? ReqResult::REJECT : ReqResult::OK);
         metrics.finishReq(ReqStage::HANDLE, result, m_lastStatus, m_cut, us);
@@ -131,27 +159,17 @@ void GatewayConnection::process() {
             break;
         }
 
-        // 先判要不要关: 请求要求关 / 不允许 keep-alive / 正在 drain。确定要关就别再
-        // 排空 body 了(名单封禁等短路场景已标 close), 省得为马上要丢的连接白读整个
-        // body(最大 16MB)。只有决定复用连接时才排空未读完的 body。
-        if(!opts.keepAlive || m_request->isClose() || m_server->isDraining()) {
-            break;
-        }
-        if(!drain_req_body()) {
-            break;   // 排空失败(连接坏)→ 关
-        }
-
         maybe_trim_buf();
     }
     GW_TRACE_C(m_trace, "conn close reqs=" << m_req_count);
     metrics.decrConnections();
-    m_sock->close();
+    if(!m_tls) m_sock->close();
 }
 
 // <!-- PLACEHOLDER_CONN -->
 
 int GatewayConnection::fillInput() {
-    int n = m_input.fill(m_sock.get());
+    int n = m_input.fill(m_sock.get(), m_tls.get());
     if(n > 0 && m_input.readable() > m_peak_readable) {
         m_peak_readable = m_input.readable();
     }
@@ -187,7 +205,7 @@ void GatewayConnection::maybe_trim_buf() {
     reset_use_round();
 }
 
-// 读并解析一个请求头:累积字节到 \r\n\r\n(Mongrel 非增量,见 gateway-project)→ 单次解析。
+// 收齐头块后解析，剩余字节留给同一消息的 BodyReader。
 // 返回 1 成功 / 0 对端关闭 / <0 出错。
 int GatewayConnection::read_req_head() {
     const auto& opts = m_server->options();
@@ -195,7 +213,7 @@ int GatewayConnection::read_req_head() {
     size_t headLen = 0;
     while((headLen = m_input.findHeaderEnd()) == 0) {
         // 超过头块上限 → 431
-        if(m_input.readable() > opts.maxHeaderSize) {
+        if(m_input.readable() >= opts.maxHeaderSize) {
             m_cut = ReqCut::HEADER_TOO_LARGE;
             sendError(431);
             return -1;
@@ -220,38 +238,32 @@ int GatewayConnection::read_req_head() {
         sendError(431);
         return -1;
     }
-    auto parser = std::make_shared<HttpReqParser>();
-    size_t nparse = parser->execute(m_input.peek(), headLen);
-    if(parser->hasError() || !parser->isFinished()) {
+    auto parser = std::make_shared<HttpReqParser>(opts.maxHeaderSize, opts.maxBodySize);
+    size_t used = parser->execute(m_input.peek(), headLen);
+    m_input.consume(used);
+    if(parser->hasError() || !parser->isFinished() || used != headLen) {
+        int status = 400;
         m_cut = ReqCut::BAD_HEADER;
-        sendError(400);
+        switch(parser->error()) {
+            case HttpParseError::HEADER_TOO_LARGE:
+                m_cut = ReqCut::HEADER_TOO_LARGE;
+                status = 431;
+                break;
+            case HttpParseError::BODY_TOO_LARGE:
+                m_cut = ReqCut::BODY_TOO_LARGE;
+                status = 413;
+                break;
+            case HttpParseError::UNSUPPORTED: status = 501; break;
+            case HttpParseError::RESOURCE: status = 500; break;
+            default: break;
+        }
+        sendError(status);
         return -1;
     }
     m_request = parser->getData();
-    // HTTP/1.0 默认关闭(除非显式 keep-alive,已在解析器按 Connection 头设置)
-    if(m_request->getVersion() == 0x10 && !m_request->hasHeader("Connection")) {
-        m_request->setClose(true);
-    }
-    // 确定 body 分帧(含走私判定)
     m_reqFraming = parser->getBodyFraming();
-    if(parser->hasError()) {     // getBodyFraming 可能置走私错误
-        m_cut = ReqCut::BAD_HEADER;
-        sendError(400);
-        return -1;
-    }
     m_req_clen = parser->getContentLength();
-    // body 上限检查(CL 模式可提前判断)
-    if(m_reqFraming == BodyFraming::CONTENT_LENGTH && m_req_clen > opts.maxBodySize) {
-        m_cut = ReqCut::BODY_TOO_LARGE;
-        sendError(413);
-        return -1;
-    }
-    // 消费头块,剩余字节(body 起始)留在 buffer
-    m_input.consume(headLen);
-    // 建 body 读取器(惰性:handler 要才读)
-    m_bodyReader = std::make_shared<BodyReader>(
-        m_reqFraming, m_req_clen, &m_input, m_sock.get());
-    m_bodyReader->setMaxBodySize(opts.maxBodySize);
+    m_bodyReader = std::make_shared<BodyReader>(std::move(parser), &m_input, m_sock.get(), m_tls.get());
     m_bodyReader->setFillObserver([this](size_t readable) {
         if(readable > m_peak_readable) {
             m_peak_readable = readable;
@@ -273,8 +285,13 @@ bool GatewayConnection::drain_req_body() {
     }
     std::string sink;
     int n;
-    while((n = m_bodyReader->readChunk(sink)) > 0) {
-        sink.clear();   // 丢弃
+    try {
+        while((n = m_bodyReader->readChunk(sink)) > 0) {
+            sink.clear();
+        }
+    } catch(const std::exception&) {
+        markWriteFail();
+        return false;
     }
     return !m_bodyReader->hasError();
 }
@@ -282,35 +299,32 @@ bool GatewayConnection::drain_req_body() {
 // 回写完整响应(自动 Content-Length)
 int GatewayConnection::sendResponse(const GwResponse::ptr& rsp, const std::string& body) {
     rsp->setVersion(m_request ? m_request->getVersion() : 0x11);
-    std::string outBody = body;
-    force_body_err(rsp, &outBody);
+    std::string errBody;
+    bool bodyError = force_body_err(rsp, &errBody);
+    const auto& outBody = bodyError ? errBody : body;
     // 是否关闭:跟随请求意图
-    bool close = !m_server->options().keepAlive || (m_request && m_request->isClose());
+    bool close = !m_server->options().keepAlive || !m_request || m_request->isClose();
     bool noBody = resp_no_body(m_request, rsp->getStatus());
     rsp->setClose(close);
-    if(noBody && !(m_request && m_request->getMethod() == HttpMethod::HEAD)) {
+    rsp->delHeader("Transfer-Encoding");
+    if(rsp->getStatus() < 200 || rsp->getStatus() == 204) {
         rsp->delHeader("Content-Length");
-    } else {
+    } else if(rsp->getStatus() != 304) {
         rsp->setHeader("Content-Length", std::to_string(outBody.size()));
     }
     rsp->setHeader("Connection", close ? "close" : "keep-alive");
 
-    // 合并 head + body 一次发出:避免小响应分成两个 TCP 段(省一次 syscall,
-    // 且客户端单次 recv 能拿到完整响应)。完整响应已在内存,合并无额外开销。
-    std::string out = rsp->dumpHead();
-    if(!noBody) {
-        out += outBody;
-    }
-    int sent = sendAll(out.data(), out.size());
+    HttpWriter writer(*rsp, noBody);
+    if(writer.hasError()) throw std::invalid_argument("response headers");
+    auto send = [&](const char* data, size_t len) { return sendAll(data, len); };
     m_lastStatus = rsp->getStatus();
-    if (sent <= 0) {
-      if (m_request)
-        m_request->setClose(true);
-      return -1;
+    int sent = SendHttpResponse(writer, outBody, send);
+    if(sent <= 0) {
+        markWriteFail();
+        return -1;
     }
     m_responded = true;
-    if (close && m_request)
-      m_request->setClose(true);
+    if(close && m_request) m_request->setClose(true);
     return sent;
 }
 
@@ -318,23 +332,24 @@ int GatewayConnection::req_body_err_status() const {
     if(!m_bodyReader || !m_bodyReader->hasError()) {
         return 0;
     }
-    return m_bodyReader->errorCode() == BodyReadError::TOO_LARGE ? 413 : 400;
+    switch(m_bodyReader->errorCode()) {
+        case BodyReadError::TOO_LARGE: return 413;
+        case BodyReadError::RESOURCE: return 500;
+        default: return 400;
+    }
 }
 
 bool GatewayConnection::force_body_err(const GwResponse::ptr& rsp, std::string* body) {
     int status = req_body_err_status();
-    if(status == 0 || rsp->getStatus() >= 400) {
-        return false;
-    }
-    rsp->setStatus(status);
+    if(status == 0) return false;
     m_cut = status == 413 ? ReqCut::BODY_TOO_LARGE : ReqCut::BAD_BODY;
+    if(m_request) m_request->setClose(true);
+    if(rsp->getStatus() >= 400) return false;
+    rsp->setStatus(status);
     rsp->setReason("");
     rsp->setHeader("Content-Type", "text/plain");
     if(body) {
         *body = std::string(HttpStatusReason(status)) + "\n";
-    }
-    if(m_request) {
-        m_request->setClose(true);
     }
     return true;
 }
@@ -402,15 +417,34 @@ static int send_timed(const BxSocket::ptr& sock, const char* data, size_t len,
 }
 
 int GatewayConnection::sendAll(const char* data, size_t len, uint64_t writeMs) {
-    int n = writeMs ? send_timed(m_sock, data, len, writeMs) : SendAll(m_sock, data, len);
+    int n;
+    if(m_tls) {
+        auto due = writeMs ? std::chrono::steady_clock::now() + std::chrono::milliseconds(writeMs)
+                           : BxTlsStream::TimePoint::max();
+        n = SendAll(m_tls, data, len, due);
+    } else {
+        n = writeMs ? send_timed(m_sock, data, len, writeMs) : SendAll(m_sock, data, len);
+    }
     if(len && n <= 0) m_writeFailed = true;
     return n;
 }
 
+int GatewayConnection::sendContinue() {
+    GwResponse rsp;
+    rsp.setStatus(100);
+    HttpWriter writer(rsp);
+    return SendHttpResponse(writer, {}, [&](const char* data, size_t len) {
+        return sendAll(data, len);
+    });
+}
+
 int GatewayConnection::sendResponseHead(const GwResponse::ptr& rsp) {
     rsp->setVersion(m_request ? m_request->getVersion() : 0x11);
-    force_body_err(rsp, nullptr);
+    if(force_body_err(rsp, nullptr)) {
+        return sendResponse(rsp, std::string(HttpStatusReason(rsp->getStatus())) + "\n");
+    }
     std::string head = rsp->dumpHead();
+    if(head.empty()) throw std::invalid_argument("response headers");
     m_lastStatus = rsp->getStatus();
     int n = sendAll(head.data(), head.size());
     if(n > 0) m_responded = true;
@@ -420,18 +454,24 @@ int GatewayConnection::sendResponseHead(const GwResponse::ptr& rsp) {
 // 上游转发:回写上游响应头。保留上游状态码/头部,仅设与客户端的版本 + Connection。
 int GatewayConnection::sendResponseHeadRaw(const GwResponse::ptr& rsp, uint64_t writeMs) {
     rsp->setVersion(m_request ? m_request->getVersion() : 0x11);
-    force_body_err(rsp, nullptr);
-    bool close = !m_server->options().keepAlive || (m_request && m_request->isClose());
+    if(force_body_err(rsp, nullptr)) {
+        std::string body = std::string(HttpStatusReason(rsp->getStatus())) + "\n";
+        sendResponse(rsp, body);
+        return -1;
+    }
+    bool close = !m_server->options().keepAlive || !m_request || m_request->isClose();
     rsp->setHeader("Connection", close ? "close" : "keep-alive");
     if(close && m_request) m_request->setClose(true);
-    std::string head = rsp->dumpHead();
+    auto writer = std::make_unique<HttpWriter>(*rsp, resp_no_body(m_request, rsp->getStatus()));
+    if(writer->hasError()) throw std::invalid_argument("response headers");
     m_lastStatus = rsp->getStatus();
-    int n = sendAll(head.data(), head.size(), writeMs);
-    if (n <= 0) {
-      if (m_request)
-        m_request->setClose(true);
-      return n;
+    auto send = [&](const char* data, size_t len) { return sendAll(data, len, writeMs); };
+    int n = SendHttp(*writer, send);
+    if(n <= 0) {
+        markWriteFail();
+        return -1;
     }
+    m_writer = std::move(writer);
     m_responded = true;
     return n;
 }
@@ -440,18 +480,20 @@ int GatewayConnection::sendBodyChunk(const char* data, size_t len) {
     return sendAll(data, len);
 }
 
-int GatewayConnection::sendStreamChunk(BodyFraming framing, const std::string& block,
-                                       uint64_t writeMs) {
-    if(framing == BodyFraming::CHUNKED) {
-        auto out = BodyEncoder::encodeChunk(framing, block.data(), block.size());
-        return sendAll(out.data(), out.size(), writeMs);
-    }
-    return sendAll(block.data(), block.size(), writeMs);
+int GatewayConnection::sendStreamChunk(BodyFraming, const std::string& block, uint64_t writeMs) {
+    auto send = [&](const char* data, size_t len) { return sendAll(data, len, writeMs); };
+    int n = m_writer ? SendHttpBody(*m_writer, block, send) : -1;
+    if(n < 0) markWriteFail();
+    return n;
 }
 
-bool GatewayConnection::finishStream(BodyFraming framing, uint64_t writeMs) {
-    auto tail = BodyEncoder::encodeEnd(framing);
-    return tail.empty() || sendAll(tail.data(), tail.size(), writeMs) > 0;
+bool GatewayConnection::finishStream(BodyFraming, uint64_t writeMs) {
+    if(!m_writer) return false;
+    if(m_writer->isDone()) return true;
+    auto send = [&](const char* data, size_t len) { return sendAll(data, len, writeMs); };
+    if(FinishHttp(*m_writer, send)) return true;
+    markWriteFail();
+    return false;
 }
 
 void GatewayConnection::mark_raw_sent(int status) {
@@ -481,11 +523,22 @@ void GatewayConnection::sendError(int status) {
     rsp->setStatus(status);
     std::string body = std::string(HttpStatusReason(status)) + "\n";
     rsp->setHeader("Content-Type", "text/plain");
-    if(m_request) m_request->setClose(true);   // 错误后关闭
-    else {
-        // 没解析出请求(如 400):构造最小响应
-    }
+    if(m_request) m_request->setClose(true);
     sendResponse(rsp, body);
+}
+
+void GatewayConnection::handleError() {
+    if(m_responded) {
+        markWriteFail();
+        return;
+    }
+    if(!m_writeFailed) {
+        try {
+            sendError(500);
+        } catch(const std::exception&) {
+        }
+    }
+    if(m_request) m_request->setClose(true);
 }
 
 std::string GatewayConnection::peerAddr() const {

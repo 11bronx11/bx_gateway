@@ -45,17 +45,19 @@ void add_ext(X509* cert, X509V3_CTX& ctx, int nid, const char* value) {
     check(ext && X509_add_ext(cert, ext.get(), -1) == 1, "X509_add_ext");
 }
 
-Cert make_cert(EVP_PKEY* key, X509* ca, EVP_PKEY* issuer, bool expired = false) {
+Cert make_cert(EVP_PKEY* key, X509* ca, EVP_PKEY* issuer,
+               TlsFixture::Cert kind = TlsFixture::Cert::Valid) {
+    using Kind = TlsFixture::Cert;
     const char* name = ca ? TlsFixture::host : "Bronx TLS Test CA";
     Cert cert(X509_new(), X509_free);
     check(bool(cert), "X509_new");
     check(X509_set_version(cert.get(), 2) == 1, "X509_set_version");
     check(ASN1_INTEGER_set(X509_get_serialNumber(cert.get()), ca ? 2 : 1) == 1,
           "ASN1_INTEGER_set");
-    check(X509_gmtime_adj(X509_getm_notBefore(cert.get()), -172800) != nullptr,
-          "X509 notBefore");
-    check(X509_gmtime_adj(X509_getm_notAfter(cert.get()), expired ? -86400 : 86400) != nullptr,
-          "X509 notAfter");
+    const long since = kind == Kind::Future ? 86400 : -172800;
+    const long until = kind == Kind::Expired ? -86400 : (kind == Kind::Future ? 172800 : 86400);
+    check(X509_gmtime_adj(X509_getm_notBefore(cert.get()), since) != nullptr, "X509 notBefore");
+    check(X509_gmtime_adj(X509_getm_notAfter(cert.get()), until) != nullptr, "X509 notAfter");
     check(X509_set_pubkey(cert.get(), key) == 1, "X509_set_pubkey");
     auto* subject = X509_get_subject_name(cert.get());
     check(X509_NAME_add_entry_by_txt(subject, "CN", MBSTRING_ASC,
@@ -71,9 +73,11 @@ Cert make_cert(EVP_PKEY* key, X509* ca, EVP_PKEY* issuer, bool expired = false) 
     add_ext(cert.get(), ctx, NID_basic_constraints, ca ? "critical,CA:FALSE" : "critical,CA:TRUE");
     add_ext(cert.get(), ctx, NID_key_usage, ca ? "critical,digitalSignature" : "critical,keyCertSign");
     if(ca) {
-        add_ext(cert.get(), ctx, NID_ext_key_usage, "serverAuth");
-        const auto san = std::string("DNS:") + name;
-        add_ext(cert.get(), ctx, NID_subject_alt_name, san.c_str());
+        add_ext(cert.get(), ctx, NID_ext_key_usage, kind == Kind::ClientOnly ? "clientAuth" : "serverAuth");
+        if(kind != Kind::CommonNameOnly) {
+            const auto san = std::string("DNS:") + name + ",IP:127.0.0.1";
+            add_ext(cert.get(), ctx, NID_subject_alt_name, san.c_str());
+        }
     }
     check(X509_sign(cert.get(), issuer, EVP_sha256()) > 0, "X509_sign");
     return cert;
@@ -81,7 +85,7 @@ Cert make_cert(EVP_PKEY* key, X509* ca, EVP_PKEY* issuer, bool expired = false) 
 
 }
 
-TlsFixture::TlsFixture(int version, bool expired)
+TlsFixture::TlsFixture(int version, Cert kind)
     : m_client(SSL_CTX_new(TLS_client_method()), SSL_CTX_free)
     , m_server(SSL_CTX_new(TLS_server_method()), SSL_CTX_free) {
     check(m_client && m_server, "SSL_CTX_new");
@@ -94,7 +98,7 @@ TlsFixture::TlsFixture(int version, bool expired)
     auto caKey = make_key();
     auto ca = make_cert(caKey.get(), nullptr, caKey.get());
     auto key = make_key();
-    auto cert = make_cert(key.get(), ca.get(), caKey.get(), expired);
+    auto cert = make_cert(key.get(), ca.get(), caKey.get(), kind);
     check(SSL_CTX_use_certificate(m_server.get(), cert.get()) == 1
           && SSL_CTX_use_PrivateKey(m_server.get(), key.get()) == 1
           && SSL_CTX_check_private_key(m_server.get()) == 1,

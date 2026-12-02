@@ -173,7 +173,7 @@ void test_identity() {
     TlsFixture valid(TLS1_3_VERSION);
     Link wrong(valid, 256, 37, "wrong.test");
     check(wrong.handshake() == X509_V_ERR_HOSTNAME_MISMATCH, "wrong hostname accepted");
-    TlsFixture expired(TLS1_3_VERSION, true);
+    TlsFixture expired(TLS1_3_VERSION, TlsFixture::Cert::Expired);
     Link old(expired, 256, 37);
     check(old.handshake() == X509_V_ERR_CERT_HAS_EXPIRED, "expired certificate accepted");
 }

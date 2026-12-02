@@ -11,26 +11,31 @@ CXX      := clang++
 REPO     := ../..
 GW       := $(REPO)/src/gateway
 GWINC    := $(GW)/include
+GWHTTP   := $(GW)/http
+Boost_ROOT ?= $(HOME)/.local/boost-1.92.0
 
 CXXFLAGS := -std=c++20 -g -O1 -fno-omit-frame-pointer \
             -fsanitize=fuzzer,address,undefined \
             -fsanitize-address-use-after-scope \
-            -I$(GWINC) -I$(GWINC)/gw_parser
+            -I$(GWHTTP) -I$(GWINC) -isystem "$(Boost_ROOT)/include"
 
-# 请求解析器目标编译单元(全纯字节 无框架依赖)
-# http_parse.cpp 同时定义 HttpRespParser 故连 httpclient_parser 一起编
+# 纯协议编译单元，与产品使用同一个 Boost 前缀。
 REQ_SRCS := fuzz_req_parser.cc \
-            $(GW)/http_parse.cpp \
-            $(GW)/http_msg.cpp \
-            $(GWINC)/gw_parser/http_parser.cpp \
-            $(GWINC)/gw_parser/httpclient_parser.cpp
+            $(GWHTTP)/http_parse.cpp \
+            $(GWHTTP)/http_msg.cpp \
+            $(GWHTTP)/http_write.cpp
+REQ_HDRS := $(GWHTTP)/http_parse.h $(GWHTTP)/http_msg.h $(GWHTTP)/http_write.h $(GWINC)/str.h
 
 BINS := fuzz_req_parser
 
-.PHONY: all clean run-req repro-req
+.PHONY: all clean run-req repro-req check-boost
 all: $(BINS)
 
-fuzz_req_parser: $(REQ_SRCS)
+check-boost:
+	@test -f "$(Boost_ROOT)/include/boost/beast/http/parser.hpp"
+	@grep -Eq '^#define BOOST_VERSION 109200$$' "$(Boost_ROOT)/include/boost/version.hpp"
+
+fuzz_req_parser: $(REQ_SRCS) $(REQ_HDRS) | check-boost
 	$(CXX) $(CXXFLAGS) $(REQ_SRCS) -o $@
 
 # 跑:优先用已积累的 corpus 目录 没有就用 seeds 起步 崩溃写到 crashes/
@@ -41,7 +46,7 @@ run-req: fuzz_req_parser
 	ASAN_OPTIONS=abort_on_error=1:detect_leaks=1 \
 	UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
 	./fuzz_req_parser -artifact_prefix=crashes/crash- \
-	  -max_len=8192 -timeout=10 -rss_limit_mb=2048 \
+	  -max_len=65536 -timeout=10 -rss_limit_mb=2048 \
 	  corpus seeds
 
 repro-req: fuzz_req_parser

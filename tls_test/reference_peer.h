@@ -33,6 +33,7 @@ public:
     size_t inputSpace() const;
     long verifyResult() const { return SSL_get_verify_result(m_ssl.get()); }
     int version() const { return SSL_version(m_ssl.get()); }
+    SSL* ssl() const { return m_ssl.get(); }
 
 private:
     ReferencePeer(SSL_CTX* ctx, const char* host);

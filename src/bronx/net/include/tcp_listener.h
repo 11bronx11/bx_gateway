@@ -63,8 +63,7 @@ public:
     // 停止服务:停止监听 + 关闭监听 socket + 关闭所有活跃连接
     virtual void stop();
 
-    // Stop admission and cancel socket waits immediately, then waitDrain joins
-    // handlers and lifecycle hooks. This does not interrupt executing CPU code.
+    // Stop admission, then waitDrain joins handlers and lifecycle hooks.
     // timeout_ms=0 uses options.drainTimeoutMs.
     virtual void drain(uint64_t timeout_ms = 0);
 
@@ -121,7 +120,8 @@ protected:
     bool addConnection(uint64_t id, BxSocket::ptr conn);
     void removeConnection(uint64_t id);
     // 关闭所有活跃连接(经各自 owner BxIoManager 路由 abortAll+close)
-    void closeAllConnections();
+    virtual void closeAllConnections();
+    virtual bool closeOnDrain() const { return true; }
 
 private:
     // onConnection 的包装:执行业务 + 结束后从连接表注销 + 计数维护

@@ -46,16 +46,16 @@ struct Endpoint {
 
     Endpoint(const std::string& h, uint32_t p, uint32_t w,
              const CircuitBreakerConfig& cbCfg, const ConnPoolConfig& poolCfg,
-             uint32_t max = 0);
+             uint32_t max = 0, TlsEndpoint tls = {}, std::shared_ptr<TlsState> state = {},
+             BxIpAddress::ptr addr = {});
 
     bool tryHold();
     void dropHold();
 };
 
 // 一次成功 acquire 的结果；调用方持有期间 activeConns 已 +1
-struct AcqConn {
+struct AcqConn : UpstreamConn {
     Endpoint*          endpoint = nullptr; // 裸指针，生命周期与 UpstreamGroup 绑定
-    bronx::BxSocket::ptr sock;
     bool               reused = false;
     AcqWhy             why = AcqWhy::NONE;
     uint64_t           turn = 0;
@@ -96,6 +96,7 @@ public:
     size_t endpointCount() const { return m_endpoints.size(); }
     std::vector<Endpoint::ptr> endpoints() const { return m_endpoints; }
     void runHealthCheckOnce();
+    void retire();
 
 private:
     std::string                 m_name;
@@ -105,6 +106,7 @@ private:
     uint64_t                    m_total_ms = 0;
     uint64_t                    m_connect_ms = 0;
     uint64_t                    m_read_ms = 0;
+    std::atomic<bool>            m_retired{false};
 };
 
 // 全局上游注册表
@@ -121,6 +123,18 @@ public:
 
 private:
     std::unordered_map<std::string, UpstreamGroup::ptr> m_map;
+};
+
+class AcqGuard {
+public:
+    AcqGuard(UpstreamGroup& group, AcqConn& conn) : m_group(group), m_conn(conn) {}
+    ~AcqGuard() { m_group.release(m_conn, UpRet{}); }
+    AcqGuard(const AcqGuard&) = delete;
+    AcqGuard& operator=(const AcqGuard&) = delete;
+
+private:
+    UpstreamGroup& m_group;
+    AcqConn& m_conn;
 };
 
 } // namespace gateway

@@ -37,6 +37,17 @@ int main() {
     check(apps.startGateway(), "launch gw");
     check(apps.waitGatewayReady(), "gateway healthz ready");
 
+    for(auto [port, budget] : {std::pair{apps.gatewayAdminPort(), 8192u},
+                              std::pair{apps.hubHttpPort(), 4096u}}) {
+        auto duplicate = requestOnce(port, "GET", "/healthz", "", {{"Host", "duplicate.test"}});
+        check(duplicate && duplicate->status == 400, "control HTTP rejects duplicate Host");
+        auto large = requestOnce(port, "GET", "/healthz", "", {{"X-Fill", std::string(budget, 'x')}});
+        check(large && large->status == 431, "control HTTP enforces configured header budget");
+        auto valid = requestOnce(port, "GET", "/healthz");
+        check(valid && valid->status == 200 && valid->header("Connection") == "close",
+              "control HTTP remains available and closes after each response");
+    }
+
     auto get = apps.gatewayRequest("GET", "/api/ping", "", "198.51.100.10");
     check(get && get->status == 200, "GET reaches external TCP upstream");
     check(get && get->body == "mock:/ping:", "GET strip_prefix response body");

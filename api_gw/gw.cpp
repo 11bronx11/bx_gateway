@@ -12,6 +12,7 @@
 #include "sync.h"
 #include "anchor.h"
 #include "crash.h"
+#include "tls_config.h"
 #include <yaml-cpp/yaml.h>
 #include <exception>
 
@@ -150,6 +151,11 @@ private:
 };
 
 int main(int argc, char** argv) {
+    bronx::TlsError tlsError;
+    if(!bronx::BxTlsConfig::Init(tlsError)) {
+        BRONX_LOG_ERROR(g_log) << "OpenSSL initialization failed";
+        return 1;
+    }
     App app;
     if(!app.init(argc, argv)) return 1;
     // init 成功(日志/配置就绪)后装崩溃 handler, 崩溃栈打到 logs/crash.log

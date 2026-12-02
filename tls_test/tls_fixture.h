@@ -11,7 +11,9 @@ class TlsFixture {
 public:
     static constexpr const char* host = "tls.test";
 
-    explicit TlsFixture(int version, bool expired = false);
+    enum class Cert { Valid, Expired, Future, CommonNameOnly, ClientOnly };
+
+    explicit TlsFixture(int version, Cert cert = Cert::Valid);
     SSL_CTX* client() const { return m_client.get(); }
     SSL_CTX* server() const { return m_server.get(); }
 

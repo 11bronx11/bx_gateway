@@ -1,7 +1,4 @@
-// G0 回归:Mongrel 解析器封装(HttpReqParser)正确性
-// =========================================================
-// 复用 bronx 的 Mongrel 状态机前必须自证可靠:正常请求、半包喂入、分帧识别、
-// 走私拒绝(CL+TE / 重复不一致 CL)、不认识的方法透传。
+// HTTP 头解析与消息边界。
 
 #include "test_util.h"
 #include "http_parse.h"
@@ -77,8 +74,8 @@ static void test_transfer_encoding_token_boundary() {
             "Transfer-Encoding: chunked;foo=bar\r\n"
             "\r\n";
         auto p = parse_all(raw);
-        TEST_CHECK_MSG(p->getBodyFraming() == BodyFraming::CHUNKED,
-                       "chunked with extension recognized");
+        TEST_CHECK_MSG(p->hasError(),
+                       "chunked parameters rejected in Transfer-Encoding");
     }
     {
         std::string raw =
@@ -112,28 +109,52 @@ static void test_transfer_encoding_token_boundary() {
     }
 }
 
-// 4. 半包到达 → 累积到完整头块(\r\n\r\n)后单次解析(模拟 Layer2 InBuf 的契约)
-//    Mongrel 非增量:必须攒齐头块再解析。这里验证"攒齐后解析正确"。
-static void test_accumulate_then_parse() {
-    std::string raw =
-        "GET /p HTTP/1.1\r\n"
-        "Host: x\r\n"
-        "\r\n";
-    // 模拟分片到达:逐片 append 到累积缓冲,检测到 \r\n\r\n 才解析
-    std::string acc;
-    HttpReqParser::ptr p;
-    const size_t step = 5;
-    for(size_t i = 0; i < raw.size(); i += step) {
-        acc.append(raw, i, std::min(step, raw.size() - i));
-        if(acc.find("\r\n\r\n") != std::string::npos) {
-            p = std::make_shared<HttpReqParser>();
-            p->execute(acc.data(), acc.size());
-            break;
+static void test_incremental_head() {
+    const std::string head = "POST /p%23?q=%2F HTTP/1.1\r\nHost: x\r\nContent-Length: 3\r\n\r\n";
+    const std::string wire = head + "abc";
+    for(size_t step : {1u, 2u, 5u, 11u, 512u}) {
+        HttpReqParser p;
+        size_t used = 0;
+        size_t end = 0;
+        while(end < wire.size() && !p.hasError() && !p.isFinished()) {
+            end = std::min(end + step, wire.size());
+            used += p.execute(wire.data() + used, end - used);
         }
+        TEST_CHECK(p.isFinished() && !p.hasError() && !p.isDone());
+        TEST_CHECK_EQ(used, head.size());
+        TEST_CHECK_EQ(p.getData()->getPath(), std::string("/p%23"));
+        TEST_CHECK_EQ(p.getData()->getQuery(), std::string("q=%2F"));
     }
-    TEST_CHECK_MSG(p && p->isFinished(), "accumulate-then-parse should finish");
-    TEST_CHECK_MSG(p && !p->hasError(), "no error");
-    TEST_CHECK_MSG(p && p->getData()->getPath() == "/p", "path after accumulate");
+}
+
+static void test_limits_and_target() {
+    const std::string head = "GET /? HTTP/1.1\r\nHost: x\r\n\r\n";
+    HttpReqParser exact(head.size());
+    const auto wire = head + "next";
+    TEST_CHECK_EQ(exact.execute(wire.data(), wire.size()), head.size());
+    TEST_CHECK(exact.isDone());
+    TEST_CHECK(exact.getData()->dumpHead().starts_with("GET /? HTTP/1.1"));
+    HttpReqParser small(head.size() - 1);
+    small.execute(head.data(), head.size());
+    TEST_CHECK(small.error() == HttpParseError::HEADER_TOO_LARGE);
+    TEST_CHECK(parse_all("OPTIONS * HTTP/1.1\r\nHost: x\r\n\r\n")->isDone());
+    TEST_CHECK(parse_all("GET / HTTP/1.0\r\n\r\n")->getData()->isClose());
+    TEST_CHECK(parse_all("CONNECT x:443 HTTP/1.1\r\nHost: x\r\n\r\n")->error()
+               == HttpParseError::UNSUPPORTED);
+    for(const char* raw : {
+        "GET http://x/p HTTP/1.1\r\nHost: x\r\n\r\n",
+        "GET /p#q HTTP/1.1\r\nHost: x\r\n\r\n",
+        "GET / HTTP/1.1\r\n\r\n",
+        "GET / HTTP/1.1\r\nHost: x\r\nhost: x\r\n\r\n",
+        "GET / HTTP/1.1\r\nHost: x\r\nX-Fold: a\r\n b\r\n\r\n",
+        "GET / HTTP/2.0\r\nHost: x\r\n\r\n",
+        "POST / HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\nContent-Length: 0\r\n\r\n",
+        "POST / HTTP/1.1\r\nHost: x\r\nContent-Length: 18446744073709551616\r\n\r\n",
+    }) {
+        TEST_CHECK(parse_all(raw)->hasError());
+    }
+    auto same = parse_all("POST / HTTP/1.1\r\nHost: x\r\nContent-Length: 3\r\nContent-Length: 03\r\n\r\n");
+    TEST_CHECK(same->isFinished() && same->getContentLength() == 3);
 }
 
 // 5. 走私:CL + TE 同时出现 → 拒绝
@@ -249,7 +270,8 @@ int main() {
     test_content_length();
     test_chunked();
     test_transfer_encoding_token_boundary();
-    test_accumulate_then_parse();
+    test_incremental_head();
+    test_limits_and_target();
     test_smuggling_cl_te();
     test_smuggling_dup_cl();
     test_unknown_method();

@@ -65,13 +65,21 @@ static void test_parser_edges() {
 }
 
 // ---------- chunked 解码边界 ----------
+static HttpReqParser::ptr chunked_parser() {
+    auto p = std::make_shared<HttpReqParser>();
+    std::string head = "POST / HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n";
+    TEST_CHECK_EQ(p->execute(head.data(), head.size()), head.size());
+    TEST_CHECK(p->isFinished() && !p->hasError());
+    return p;
+}
+
 static void test_chunked_edges() {
     // 仅末块(空 body)
     {
         InBuf b;
         std::string wire = "0\r\n\r\n";
         b.append(wire.data(), wire.size());
-        BodyReader r(BodyFraming::CHUNKED, 0, &b, nullptr);
+        BodyReader r(chunked_parser(), &b, nullptr);
         std::string out; int n;
         while((n = r.readChunk(out)) > 0) {}
         TEST_CHECK_MSG(!r.hasError() && r.isFinished(), "empty chunked ok");
@@ -82,7 +90,7 @@ static void test_chunked_edges() {
         InBuf b;
         std::string wire = "zzz\r\nABCD\r\n";
         b.append(wire.data(), wire.size());
-        BodyReader r(BodyFraming::CHUNKED, 0, &b, nullptr);
+        BodyReader r(chunked_parser(), &b, nullptr);
         std::string out;
         r.readChunk(out);
         TEST_CHECK_MSG(r.hasError(), "invalid chunk size -> error");
@@ -92,7 +100,7 @@ static void test_chunked_edges() {
         InBuf b;
         std::string wire = "4;ext=1\r\nWiki\r\n0\r\n\r\n";
         b.append(wire.data(), wire.size());
-        BodyReader r(BodyFraming::CHUNKED, 0, &b, nullptr);
+        BodyReader r(chunked_parser(), &b, nullptr);
         std::string out; int n;
         while((n = r.readChunk(out)) > 0) {}
         TEST_CHECK_MSG(!r.hasError() && out == "Wiki", "chunk extension ignored, got: " << out);
